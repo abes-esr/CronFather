@@ -1,6 +1,6 @@
 {
   "name": "cronfather-master-backend",
-  "version": "",
+  "version": "0.1.0",
   "module": "main.ts",
   "type": "module",
   "private": true,
@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "bun --hot main.ts",
     "start": "NODE_ENV=production bun main.ts",
-    "typecheck": "bun check"
+    
+    "migrate": "bun database/versionManager.ts"
   },
   "devDependencies": {
     "@types/bun": "latest"
