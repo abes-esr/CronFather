@@ -1,0 +1,6 @@
+[test]
+root = "tests"
+parallel = 1
+
+[console]
+depth = 10

@@ -10,7 +10,8 @@
     "dev": "bun --hot main.ts",
     "start": "NODE_ENV=production bun main.ts",
     
-    "migrate": "bun database/versionManager.ts"
+    "migrate": "bun database/versionManager.ts",
+    "test": "bun test"
   },
   "devDependencies": {
     "@types/bun": "latest"
