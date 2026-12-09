@@ -11,7 +11,6 @@ await migrate();
 
 // WebServer
 let server: Bun.Server<undefined> | null = null;
-
 export function startServer() {
     if (!server) {
         server = Bun.serve({
@@ -90,10 +89,10 @@ export function startServer() {
     return server;
 }
 
+
 export function getHttpServer() {
     return server;
 }
-
 export function stopServer() {
     if (server) {
         server.stop();

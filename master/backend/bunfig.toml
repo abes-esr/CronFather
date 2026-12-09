@@ -1,6 +1,11 @@
 [test]
 root = "tests"
+coverage = true
 parallel = 1
+coveragePathIgnorePatterns = [
+  "database/database.ts",
+  "database/versionManager.ts"
+]
 
 [console]
 depth = 10
