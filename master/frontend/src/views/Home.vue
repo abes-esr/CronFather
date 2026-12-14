@@ -21,6 +21,7 @@ import {getApplications} from '../api/applications'
 import {getExecutions, type ExecutionListItem} from '../api/executions'
 import {ApiError} from '../api/request'
 import {formatDateTime} from '../utils/agentStatus'
+import ApplicationBadge from '../components/ApplicationBadge.vue'
 
 const JOB_STATUSES = [
   {value: 'success', label: 'Succès'},
@@ -255,17 +256,11 @@ function errorMessage(error: unknown) {
               <span v-else-if="cell.column.id === 'job_name'">
                 {{ jobLabel(row.original) }}
               </span>
-              <span
+              <ApplicationBadge
                 v-else-if="cell.column.id === 'application_name'"
-                class="app"
-              >
-                <span
-                  v-if="row.original.application_color"
-                  class="swatch"
-                  :style="{background: row.original.application_color}"
-                />
-                {{ row.original.application_name || 'Aucune' }}
-              </span>
+                :name="row.original.application_name"
+                :color="row.original.application_color"
+              />
               <span v-else-if="cell.column.id === 'agent_name'">
                 {{ row.original.agent_name || '—' }}
               </span>
@@ -374,19 +369,10 @@ select {
   text-decoration: underline;
 }
 
-.app,
 .status {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-.swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  flex-shrink: 0;
 }
 
 .badge {

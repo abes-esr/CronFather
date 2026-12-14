@@ -20,6 +20,7 @@ import {getJobs, type JobListItem} from '../api/jobs'
 import {ApiError} from '../api/request'
 import {formatDateTime} from '../utils/agentStatus'
 import {formatNextExecutionHover} from '../utils/formatNextExecution'
+import ApplicationBadge from '../components/ApplicationBadge.vue'
 
 const features = tableFeatures({
   columnFilteringFeature,
@@ -282,17 +283,11 @@ function errorMessage(error: unknown) {
               >
                 {{ row.original.display_name }}
               </RouterLink>
-              <span
+              <ApplicationBadge
                 v-else-if="cell.column.id === 'application_name'"
-                class="app"
-              >
-                <span
-                  v-if="row.original.application_color"
-                  class="swatch"
-                  :style="{background: row.original.application_color}"
-                />
-                {{ row.original.application_name || 'Aucune' }}
-              </span>
+                :name="row.original.application_name"
+                :color="row.original.application_color"
+              />
               <span v-else-if="cell.column.id === 'last_execution'">
                 {{ formatDateTime(row.original.last_execution) }}
               </span>
@@ -434,19 +429,6 @@ select {
   text-decoration: underline;
 }
 
-.app {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-}
 
 .menu-btn {
   padding: 4px 8px;

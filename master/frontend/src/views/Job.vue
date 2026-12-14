@@ -22,6 +22,7 @@ import type {Execution} from '../api/executions'
 import {ApiError} from '../api/request'
 import {formatDateTime} from '../utils/agentStatus'
 import {formatNextExecutionHover} from '../utils/formatNextExecution'
+import ApplicationBadge from '../components/ApplicationBadge.vue'
 import logo from '../assets/icon.png'
 
 const JOB_STATUSES = [
@@ -183,14 +184,10 @@ function errorMessage(error: unknown) {
               </div>
               <div class="field">
                 <span class="label">Application</span>
-                <span class="app">
-                  <span
-                    v-if="job.application_color"
-                    class="swatch"
-                    :style="{background: job.application_color}"
-                  />
-                  {{ job.application_name || 'Aucune' }}
-                </span>
+                <ApplicationBadge
+                  :name="job.application_name"
+                  :color="job.application_color"
+                />
               </div>
               <div class="field">
                 <span class="label">Agent</span>
@@ -443,19 +440,10 @@ function errorMessage(error: unknown) {
   font-size: 14px;
 }
 
-.app,
 .status {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-.swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  flex-shrink: 0;
 }
 
 .copy {

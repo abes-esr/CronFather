@@ -8,6 +8,7 @@ import {
   type Application,
 } from '../../api/applications'
 import {ApiError} from '../../api/request'
+import ApplicationBadge from '../../components/ApplicationBadge.vue'
 
 const queryClient = useQueryClient()
 const {data: applications, error: loadError, isPending: isLoading} = useQuery({
@@ -100,8 +101,7 @@ function errorMessage(error: unknown) {
         :class="{active: selectedId === app.id}"
         @click="selectApp(app)"
       >
-        <span class="swatch" :style="{background: app.color || 'transparent'}"/>
-        <span>{{ app.name }}</span>
+        <ApplicationBadge :name="app.name" :color="app.color"/>
       </button>
     </aside>
 
@@ -171,7 +171,6 @@ function errorMessage(error: unknown) {
 .item {
   display: flex;
   align-items: center;
-  gap: 8px;
 }
 
 .item.active,
@@ -180,14 +179,6 @@ function errorMessage(error: unknown) {
 .form button[type='submit']:hover {
   border-color: var(--accent-border);
   background: var(--accent-bg);
-}
-
-.swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  flex-shrink: 0;
 }
 
 .form {
