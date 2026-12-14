@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS agents (
     host character varying COLLATE pg_catalog."default" NOT NULL,
     last_update timestamp with time zone,
     hash_token character varying COLLATE pg_catalog."default" NOT NULL,
+    scope character varying COLLATE pg_catalog."default" NOT NULL,
     CONSTRAINT agents_pkey PRIMARY KEY (id),
     CONSTRAINT unique_host UNIQUE (host)
 );

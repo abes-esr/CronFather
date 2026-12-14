@@ -18,12 +18,12 @@ export async function getAgents(): Promise<Agent[]> {
     return await db`SELECT * FROM agents ORDER BY name ASC;`;
 }
 
-export async function createAgent(name: string, host: string): Promise<Agent> {
+export async function createAgent(name: string, host: string, scope: string): Promise<Agent> {
     const hashToken = generateHashToken();
     try {
         const [agent] = await db<Agent[]>`
-            INSERT INTO agents (name, host, hash_token)
-            VALUES (${name}, ${host}, ${hashToken})
+            INSERT INTO agents (name, host, hash_token, scope)
+            VALUES (${name}, ${host}, ${hashToken}, ${scope})
             RETURNING *;
         `;
         if (!agent) {
@@ -41,11 +41,11 @@ export async function createAgent(name: string, host: string): Promise<Agent> {
     }
 }
 
-export async function updateAgent(id: number, name: string, host: string): Promise<Agent | null> {
+export async function updateAgent(id: number, name: string, host: string, scope: string): Promise<Agent | null> {
     try {
         const [agent] = await db<Agent[]>`
             UPDATE agents
-            SET name = ${name}, host = ${host}
+            SET name = ${name}, host = ${host}, scope = ${scope}
             WHERE id = ${id}
             RETURNING *;
         `;
@@ -90,4 +90,5 @@ export interface Agent {
     host: string;
     last_update: Date | null;
     hash_token: string;
+    scope: string;
 };

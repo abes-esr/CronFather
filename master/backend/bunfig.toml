@@ -4,7 +4,8 @@ coverage = true
 parallel = 1
 coveragePathIgnorePatterns = [
   "database/database.ts",
-  "database/versionManager.ts"
+  "database/versionManager.ts",
+  "tests/**"
 ]
 
 [console]
