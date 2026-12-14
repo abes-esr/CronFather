@@ -4,14 +4,27 @@ import {getAgentFromRequest, initCache} from "./cache";
 import packageFile from "./package.json";
 
 // API
-import {createApplication, deleteApplication, getApplications, updateApplication} from "./api/applications";
+import {createApplication, deleteApplication, getApplication, getApplications, updateApplication} from "./api/applications";
 import {createAgent, deleteAgent, getAgents, updateAgent} from "./api/agents";
 import {deleteJob, getJob, getJobs, parseJobPayload, updateJob, upsertJob} from "./api/jobs";
+import {
+    assertJobOwnedByAgent,
+    createExecution,
+    deleteExecution,
+    getExecution,
+    getExecutions,
+    getExecutionsByApplicationId,
+    getExecutionsByJobId,
+    parseExecutionCreatePayload,
+    parseExecutionUpdatePayload,
+    updateExecution,
+} from "./api/executions";
 
 // Apply migrations
 await migrate();
 
 
+// Handlers
 async function handleJobUpdate(req: Request & {params: {id: string}}) {
     const agent = getAgentFromRequest(req);
     if (!agent) {
@@ -51,6 +64,46 @@ async function handleJobUpdate(req: Request & {params: {id: string}}) {
         }
         throw error;
     }
+}
+
+async function handleExecutionUpdate(req: Request & {params: {id: string}}) {
+    const agent = getAgentFromRequest(req);
+    if (!agent) {
+        return new Response("Unauthorized", {status: 401});
+    }
+
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+        return new Response("Invalid id", {status: 400});
+    }
+
+    const existing = await getExecution(id);
+    if (!existing) {
+        return new Response("Execution not found", {status: 404});
+    }
+
+    try {
+        await assertJobOwnedByAgent(Number(existing.job_id), agent.id);
+    } catch (error) {
+        if (error instanceof Error && error.message === "Forbidden") {
+            return new Response("Forbidden", {status: 403});
+        }
+        if (error instanceof Error && error.message === "Job not found") {
+            return new Response("Forbidden", {status: 403});
+        }
+        throw error;
+    }
+
+    const parsed = parseExecutionUpdatePayload(await req.json());
+    if (typeof parsed === "string") {
+        return new Response(parsed, {status: 400});
+    }
+
+    const execution = await updateExecution(id, parsed);
+    if (!execution) {
+        return new Response("Execution not found", {status: 404});
+    }
+    return Response.json(execution, {status: 200});
 }
 
 
@@ -119,6 +172,20 @@ export async function startServer() {
                             }
                             throw error;
                         }
+                    }
+                },
+                "/v1/applications/:id/executions": {
+                    GET: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        const application = await getApplication(id);
+                        if (!application) {
+                            return new Response("Application not found", {status: 404});
+                        }
+                        const executions = await getExecutionsByApplicationId(id);
+                        return Response.json(executions, {status: 200});
                     }
                 },
 
@@ -243,6 +310,69 @@ export async function startServer() {
                             return new Response("Job not found", {status: 404});
                         }
                         return Response.json(job, {status: 200});
+                    }
+                },
+                "/v1/jobs/:id/executions": {
+                    GET: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        const job = await getJob(id);
+                        if (!job) {
+                            return new Response("Job not found", {status: 404});
+                        }
+                        const executions = await getExecutionsByJobId(id);
+                        return Response.json(executions, {status: 200});
+                    }
+                },
+
+                // Executions
+                "/v1/executions": {
+                    GET: async () => {
+                        const executions = await getExecutions();
+                        return Response.json(executions, {status: 200});
+                    },
+                    POST: async req => {
+                        const agent = getAgentFromRequest(req);
+                        if (!agent) {
+                            return new Response("Unauthorized", {status: 401});
+                        }
+                        const parsed = parseExecutionCreatePayload(await req.json());
+                        if (typeof parsed === "string") {
+                            return new Response(parsed, {status: 400});
+                        }
+                        try {
+                            const execution = await createExecution({...parsed, agent_id: agent.id});
+                            return Response.json(execution, {status: 201});
+                        } catch (error) {
+                            if (error instanceof Error && error.message === "Job not found") {
+                                return new Response("Job not found", {status: 400});
+                            }
+                            if (error instanceof Error && error.message === "Forbidden") {
+                                return new Response("Forbidden", {status: 403});
+                            }
+                            throw error;
+                        }
+                    }
+                },
+                "/v1/executions/:id": {
+                    PUT: async req => {
+                        return handleExecutionUpdate(req);
+                    },
+                    PATCH: async req => {
+                        return handleExecutionUpdate(req);
+                    },
+                    DELETE: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        const execution = await deleteExecution(id);
+                        if (!execution) {
+                            return new Response("Execution not found", {status: 404});
+                        }
+                        return Response.json(execution, {status: 200});
                     }
                 }
             },

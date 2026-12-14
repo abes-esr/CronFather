@@ -6,6 +6,11 @@ export async function getApplications(): Promise<Application[]> {
     return await db`SELECT * FROM applications ORDER BY name ASC;`;
 }
 
+export async function getApplication(id: number): Promise<Application | null> {
+    const [application] = await db<Application[]>`SELECT * FROM applications WHERE id = ${id};`;
+    return application ?? null;
+}
+
 export async function createApplication(name: string, color: string | null): Promise<Application> {
     const [app] = await db<Application[]>`
         INSERT INTO applications (name, color)

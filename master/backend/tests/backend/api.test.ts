@@ -83,6 +83,55 @@ describe("+ API routes tests", () => {
             });
         });
 
+        describe("GET /v1/applications/:id/executions", () => {
+            test("Returns latest executions with job names", async () => {
+                const res = await fetch(`${API_URL}/v1/applications/3/executions`);
+                expect(res.status).toBe(200);
+
+                const executions = await res.json() as {
+                    id: number | string;
+                    job_id: number;
+                    start_timestamp: string;
+                    status: string;
+                    pid: number | null;
+                    last_time_alive: string | null;
+                    tag_name: string;
+                    display_name: string;
+                }[];
+                expect(executions).toHaveLength(1);
+                expect(Number(executions[0]!.id)).toBe(1);
+                expect(executions[0]).toEqual({
+                    id: executions[0]!.id,
+                    job_id: 1,
+                    start_timestamp: expect.any(String),
+                    status: "pending",
+                    pid: 1234,
+                    last_time_alive: null,
+                    tag_name: "gamma-job",
+                    display_name: "Gamma job",
+                });
+                expect(new Date(executions[0]!.start_timestamp).toISOString()).toBe("2026-01-01T10:00:00.000Z");
+            });
+
+            test("Returns an empty list when the application has no executions", async () => {
+                const res = await fetch(`${API_URL}/v1/applications/1/executions`);
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual([]);
+            });
+
+            test("Rejects an invalid id", async () => {
+                const res = await fetch(`${API_URL}/v1/applications/abc/executions`);
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid id");
+            });
+
+            test("Rejects a missing application", async () => {
+                const res = await fetch(`${API_URL}/v1/applications/999999/executions`);
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Application not found");
+            });
+        });
+
         describe("PATCH /v1/applications/:id", () => {
             test("Updates an application", async () => {
                 const res = await fetch(`${API_URL}/v1/applications/1`, {
@@ -375,6 +424,28 @@ describe("+ API routes tests", () => {
             });
         });
 
+        describe("GET /v1/jobs/:id/executions", () => {
+            test("Returns seeded executions for the job", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/1/executions`);
+                expect(res.status).toBe(200);
+
+                const executions = await res.json() as {
+                    id: number | string;
+                    job_id: number;
+                    start_timestamp: string;
+                    status: string;
+                    pid: number | null;
+                    last_time_alive: string | null;
+                }[];
+                expect(executions).toHaveLength(1);
+                expect(Number(executions[0]!.id)).toBe(1);
+                expect(executions[0]!.job_id).toBe(1);
+                expect(executions[0]!.status).toBe("pending");
+                expect(executions[0]!.pid).toBe(1234);
+                expect(new Date(executions[0]!.start_timestamp).toISOString()).toBe("2026-01-01T10:00:00.000Z");
+            });
+        });
+
         describe("POST /v1/jobs", () => {
             test("Rejects a missing token", async () => {
                 const res = await fetch(`${API_URL}/v1/jobs`, {
@@ -618,6 +689,360 @@ describe("+ API routes tests", () => {
                 const res = await fetch(`${API_URL}/v1/jobs/999999`, {method: "DELETE"});
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Job not found");
+            });
+        });
+    });
+
+
+    describe("/v1/executions", () => {
+        const ownerHeaders = {
+            "Content-Type": "application/json",
+            Authorization: "Bearer testhash",
+        };
+        const execJobBody = {
+            tag_name: "exec-job",
+            display_name: "Exec job",
+            crontab: "* * * * *",
+            supervision_file: "/tmp/exec.sup",
+        };
+        let ownedJobId: number;
+        let ownedExecutionId: number | string;
+
+        describe("GET /v1/executions", () => {
+            test("Returns seeded executions ordered by start_timestamp", async () => {
+                const res = await fetch(`${API_URL}/v1/executions`);
+                expect(res.status).toBe(200);
+
+                const executions = await res.json() as {
+                    id: number | string;
+                    job_id: number;
+                    start_timestamp: string;
+                    status: string;
+                    pid: number | null;
+                    last_time_alive: string | null;
+                }[];
+                expect(executions).toHaveLength(1);
+                expect(Number(executions[0]!.id)).toBe(1);
+                expect(executions[0]).toEqual({
+                    id: executions[0]!.id,
+                    job_id: 1,
+                    start_timestamp: expect.any(String),
+                    status: "pending",
+                    pid: 1234,
+                    last_time_alive: null,
+                });
+                expect(new Date(executions[0]!.start_timestamp).toISOString()).toBe("2026-01-01T10:00:00.000Z");
+            });
+        });
+
+        describe("POST /v1/executions", () => {
+            test("Rejects a missing token", async () => {
+                const res = await fetch(`${API_URL}/v1/executions`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({
+                        job_id: 1,
+                        start_timestamp: "2026-02-01T10:00:00Z",
+                    }),
+                });
+                expect(res.status).toBe(401);
+                expect(await res.text()).toBe("Unauthorized");
+            });
+
+            test("Rejects an unknown token", async () => {
+                const res = await fetch(`${API_URL}/v1/executions`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: "Bearer unknown-token",
+                    },
+                    body: JSON.stringify({
+                        job_id: 1,
+                        start_timestamp: "2026-02-01T10:00:00Z",
+                    }),
+                });
+                expect(res.status).toBe(401);
+            });
+
+            test("Creates an execution for a job owned by the authenticated agent", async () => {
+                const jobRes = await fetch(`${API_URL}/v1/jobs`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify(execJobBody),
+                });
+                expect(jobRes.status).toBe(201);
+                const job = await jobRes.json() as {id: number};
+                ownedJobId = job.id;
+
+                const res = await fetch(`${API_URL}/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        job_id: ownedJobId,
+                        start_timestamp: "2026-02-01T10:00:00Z",
+                        status: "pending",
+                        pid: 4242,
+                    }),
+                });
+                expect(res.status).toBe(201);
+
+                const execution = await res.json() as {
+                    id: number | string;
+                    job_id: number;
+                    start_timestamp: string;
+                    status: string;
+                    pid: number | null;
+                    last_time_alive: string | null;
+                };
+                ownedExecutionId = execution.id;
+                expect(Number(execution.id)).toBeGreaterThan(0);
+                expect(execution.job_id).toBe(ownedJobId);
+                expect(execution.status).toBe("pending");
+                expect(execution.pid).toBe(4242);
+                expect(execution.last_time_alive).toBeNull();
+                expect(new Date(execution.start_timestamp).toISOString()).toBe("2026-02-01T10:00:00.000Z");
+            });
+
+            test("Rejects creating an execution for another agent's job", async () => {
+                const created = await fetch(`${API_URL}/v1/agents`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({name: "Exec Intruder", host: "exec-intruder.local"}),
+                });
+                const intruder = await created.json() as {hash_token: string};
+                const jobRes = await fetch(`${API_URL}/v1/jobs`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${intruder.hash_token}`,
+                    },
+                    body: JSON.stringify({
+                        tag_name: "exec-intruder-job",
+                        display_name: "Intruder job",
+                        crontab: "* * * * *",
+                        supervision_file: "/tmp/exec-intruder.sup",
+                    }),
+                });
+                const job = await jobRes.json() as {id: number};
+
+                const res = await fetch(`${API_URL}/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        job_id: job.id,
+                        start_timestamp: "2026-02-01T11:00:00Z",
+                    }),
+                });
+                expect(res.status).toBe(403);
+                expect(await res.text()).toBe("Forbidden");
+            });
+
+            test("Rejects an unknown job_id", async () => {
+                const res = await fetch(`${API_URL}/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        job_id: 999999,
+                        start_timestamp: "2026-02-01T10:00:00Z",
+                    }),
+                });
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Job not found");
+            });
+
+            test("Rejects an invalid start_timestamp", async () => {
+                const res = await fetch(`${API_URL}/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        job_id: ownedJobId,
+                        start_timestamp: "not-a-date",
+                    }),
+                });
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid start_timestamp");
+            });
+
+            test("Rejects an invalid status", async () => {
+                const res = await fetch(`${API_URL}/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        job_id: ownedJobId,
+                        start_timestamp: "2026-02-01T10:00:00Z",
+                        status: "running",
+                    }),
+                });
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid status");
+            });
+        });
+
+        describe("GET /v1/jobs/:id/executions", () => {
+            test("Returns executions for a job", async () => {
+                const earlier = await fetch(`${API_URL}/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        job_id: ownedJobId,
+                        start_timestamp: "2026-01-15T10:00:00Z",
+                        status: "success",
+                    }),
+                });
+                expect(earlier.status).toBe(201);
+
+                const res = await fetch(`${API_URL}/v1/jobs/${ownedJobId}/executions`);
+                expect(res.status).toBe(200);
+
+                const executions = await res.json() as {
+                    id: number | string;
+                    job_id: number;
+                    start_timestamp: string;
+                    status: string;
+                }[];
+                expect(executions.length).toBe(2);
+                expect(executions.every(item => item.job_id === ownedJobId)).toBe(true);
+                expect(executions.map(item => Number(item.id))).toContain(Number(ownedExecutionId));
+                expect(new Date(executions[0]!.start_timestamp).getTime()).toBeGreaterThan(
+                    new Date(executions[1]!.start_timestamp).getTime(),
+                );
+            });
+
+            test("Returns an empty list when the job has no executions", async () => {
+                const jobRes = await fetch(`${API_URL}/v1/jobs`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_name: "empty-exec-job",
+                        display_name: "Empty exec job",
+                        crontab: "* * * * *",
+                        supervision_file: "/tmp/empty-exec.sup",
+                    }),
+                });
+                const job = await jobRes.json() as {id: number};
+
+                const res = await fetch(`${API_URL}/v1/jobs/${job.id}/executions`);
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual([]);
+            });
+
+            test("Rejects an invalid id", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/abc/executions`);
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid id");
+            });
+
+            test("Rejects a missing job", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/999999/executions`);
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Job not found");
+            });
+        });
+
+        describe("PUT /v1/executions/:id", () => {
+            test("Updates an execution whose job belongs to the authenticated agent", async () => {
+                const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {
+                    method: "PUT",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        status: "success",
+                        pid: 4242,
+                        last_time_alive: "2026-02-01T10:05:00Z",
+                    }),
+                });
+                expect(res.status).toBe(200);
+
+                const execution = await res.json() as {
+                    id: number | string;
+                    status: string;
+                    pid: number | null;
+                    last_time_alive: string | null;
+                };
+                expect(Number(execution.id)).toBe(Number(ownedExecutionId));
+                expect(execution.status).toBe("success");
+                expect(execution.pid).toBe(4242);
+                expect(new Date(execution.last_time_alive!).toISOString()).toBe("2026-02-01T10:05:00.000Z");
+            });
+
+            test("Rejects an update from another agent", async () => {
+                const created = await fetch(`${API_URL}/v1/agents`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({name: "Exec Update Intruder", host: "exec-update-intruder.local"}),
+                });
+                const intruder = await created.json() as {hash_token: string};
+                const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${intruder.hash_token}`,
+                    },
+                    body: JSON.stringify({status: "error"}),
+                });
+                expect(res.status).toBe(403);
+                expect(await res.text()).toBe("Forbidden");
+            });
+
+            test("Rejects a missing token", async () => {
+                const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {
+                    method: "PUT",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({status: "error"}),
+                });
+                expect(res.status).toBe(401);
+            });
+
+            test("Rejects a missing execution", async () => {
+                const res = await fetch(`${API_URL}/v1/executions/999999`, {
+                    method: "PUT",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({status: "error"}),
+                });
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Execution not found");
+            });
+        });
+
+        describe("PATCH /v1/executions/:id", () => {
+            test("Updates an execution with the same ownership rules as PUT", async () => {
+                const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Hash-Token": "testhash",
+                    },
+                    body: JSON.stringify({status: "error"}),
+                });
+                expect(res.status).toBe(200);
+                const execution = await res.json() as {status: string; pid: number | null};
+                expect(execution.status).toBe("error");
+                expect(execution.pid).toBe(4242);
+            });
+        });
+
+        describe("DELETE /v1/executions/:id", () => {
+            test("Deletes an execution", async () => {
+                const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {method: "DELETE"});
+                expect(res.status).toBe(200);
+                const execution = await res.json() as {id: number | string; job_id: number};
+                expect(Number(execution.id)).toBe(Number(ownedExecutionId));
+                expect(execution.job_id).toBe(ownedJobId);
+
+                const list = await fetch(`${API_URL}/v1/executions`);
+                const executions = await list.json() as {id: number | string}[];
+                expect(executions.map(item => Number(item.id))).not.toContain(Number(ownedExecutionId));
+            });
+
+            test("Rejects a missing execution", async () => {
+                const res = await fetch(`${API_URL}/v1/executions/999999`, {method: "DELETE"});
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Execution not found");
+            });
+
+            test("Rejects an invalid id", async () => {
+                const res = await fetch(`${API_URL}/v1/executions/abc`, {method: "DELETE"});
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid id");
             });
         });
     });
