@@ -1,5 +1,6 @@
 // Libs
 import {randomBytes} from "node:crypto";
+import {removeCachedAgent, setCachedAgent} from "@/cache";
 import {db} from "@/database/database";
 
 // Conf
@@ -28,6 +29,9 @@ export async function createAgent(name: string, host: string): Promise<Agent> {
         if (!agent) {
             throw new Error("Agent not created");
         }
+
+        setCachedAgent(agent);
+
         return agent;
     } catch (error) {
         if (error instanceof Error && error.message.includes("unique_host")) {
@@ -45,6 +49,11 @@ export async function updateAgent(id: number, name: string, host: string): Promi
             WHERE id = ${id}
             RETURNING *;
         `;
+
+        if (agent) {
+            setCachedAgent(agent);
+        }
+
         return agent ?? null;
     } catch (error) {
         if (error instanceof Error && error.message.includes("unique_host")) {
@@ -68,6 +77,8 @@ export async function deleteAgent(id: number): Promise<Agent | null> {
     }
 
     await db`DELETE FROM agents WHERE id = ${id};`;
+    removeCachedAgent(existing.hash_token);
+    
     return existing;
 }
 

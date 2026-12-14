@@ -2,6 +2,7 @@
 import {acquireTestServer, assertTestServerHealthy, releaseTestServer, TEST_API_URL} from "../scripts/testServer";
 import {setupTestDatabase, teardownTestDatabase} from "../scripts/testDatabase";
 import {afterAll, beforeAll, describe, expect, test} from "bun:test";
+import {AGENTS, initCache} from "@/cache";
 
 // CONF
 const API_URL = TEST_API_URL;
@@ -12,6 +13,7 @@ describe("+ API routes tests", () => {
     beforeAll(async () => {
         await setupTestDatabase();
         await acquireTestServer();
+        await initCache();
         await assertTestServerHealthy();
     });
 
@@ -174,6 +176,8 @@ describe("+ API routes tests", () => {
                     {id: 1, name: "Agent 1", host: "agent-1.local", last_update: null, hash_token: "testhash"},
                     {id: 2, name: "Agent 2", host: "agent-2.local", last_update: null, hash_token: "testhash2"},
                 ]);
+                expect(AGENTS.testhash?.id).toBe(1);
+                expect(AGENTS.testhash2?.id).toBe(2);
             });
         });
 
@@ -207,6 +211,7 @@ describe("+ API routes tests", () => {
                 const list = await fetch(`${API_URL}/v1/agents`);
                 const agents = await list.json() as {name: string}[];
                 expect(agents.map(item => item.name)).toContain("Agent 3");
+                expect(AGENTS[agent.hash_token]?.name).toBe("Agent 3");
             });
 
             test("Rejects an empty name", async () => {
@@ -260,6 +265,8 @@ describe("+ API routes tests", () => {
                     last_update: null,
                     hash_token: original!.hash_token,
                 });
+                expect(AGENTS[original!.hash_token]?.name).toBe("Agent 2 Updated");
+                expect(AGENTS[original!.hash_token]?.host).toBe("agent-2-updated.local");
             });
 
             test("Rejects an invalid id", async () => {
@@ -298,6 +305,7 @@ describe("+ API routes tests", () => {
                 const res = await fetch(`${API_URL}/v1/agents/1`, {method: "DELETE"});
                 expect(res.status).toBe(409);
                 expect(await res.text()).toBe("Agent has jobs");
+                expect(AGENTS.testhash?.id).toBe(1);
             });
 
             test("Deletes an agent without jobs", async () => {
@@ -311,6 +319,7 @@ describe("+ API routes tests", () => {
                 const list = await fetch(`${API_URL}/v1/agents`);
                 const agents = await list.json() as {id: number}[];
                 expect(agents.map(item => item.id)).not.toContain(2);
+                expect(AGENTS.testhash2).toBeUndefined();
             });
 
             test("Rejects an invalid id", async () => {

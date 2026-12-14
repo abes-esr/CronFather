@@ -1,5 +1,6 @@
 // Libs
 import {migrate} from "./database/versionManager";
+import {initCache} from "./cache";
 import packageFile from "./package.json";
 
 // API
@@ -12,8 +13,10 @@ await migrate();
 
 // WebServer
 let server: Bun.Server<undefined> | null = null;
-export function startServer() {
+export async function startServer() {
     if (!server) {
+        await initCache();
+        
         server = Bun.serve({
             port: Bun.env.APP_PORT ?? 3000,
             routes: {
@@ -180,5 +183,5 @@ export function stopServer() {
 
 // Start server
 if (Bun.env.NODE_ENV !== "test") {
-    startServer();
+    await startServer();
 }

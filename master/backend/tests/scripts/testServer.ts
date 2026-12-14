@@ -44,7 +44,7 @@ async function doEnsure() {
     }
 
     try {
-        startServer();
+        await startServer();
         startedHere = true;
     } catch (err: unknown) {
         const code = (err as NodeJS.ErrnoException)?.code;
