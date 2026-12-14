@@ -36,6 +36,18 @@
 
   font-display: swap;
 }
+@font-face {
+  font-family: 'CorleoneDue';
+  src: url(./assets/fonts/Corleone-Due-Regular.otf) format('opentype');
+
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CorleoneRegular';
+  src: url(./assets/fonts/Corleone-Regular.otf) format('opentype');
+
+  font-display: swap;
+}
 
 @media (prefers-color-scheme: dark) {
   :root {
@@ -74,9 +86,9 @@ h2 {
 }
 
 h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
+  font-size: 28px;
+  letter-spacing: -0.4px;
+  margin: 0 0 16px;
   @media (max-width: 1024px) {
     font-size: 36px;
     margin: 20px 0;
@@ -105,7 +117,7 @@ code {
 #app {
   width: 100vw;
   margin: 0 auto;
-  text-align: center;
+  text-align: left;
   border-inline: 1px solid var(--border);
   min-height: 100svh;
   display: flex;
