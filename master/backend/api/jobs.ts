@@ -47,6 +47,41 @@ export async function getJob(id: number): Promise<Job | null> {
     return job ?? null;
 }
 
+export async function getJobDetails(id: number): Promise<JobDetails | null> {
+    const [row] = await db<Omit<JobDetails, "next_execution">[]>`
+        SELECT
+            jobs.id,
+            jobs.tag_name,
+            jobs.display_name,
+            jobs.description,
+            jobs.crontab,
+            jobs.logfile,
+            jobs.errorfile,
+            jobs.application_id,
+            jobs.agent_id,
+            jobs.supervision_file,
+            applications.name AS application_name,
+            applications.color AS application_color,
+            agents.name AS agent_name,
+            (
+                SELECT MAX(executions.start_timestamp)
+                FROM executions
+                WHERE executions.job_id = jobs.id
+            ) AS last_execution
+        FROM jobs
+        LEFT JOIN applications ON applications.id = jobs.application_id
+        LEFT JOIN agents ON agents.id = jobs.agent_id
+        WHERE jobs.id = ${id};
+    `;
+    if (!row) {
+        return null;
+    }
+    return {
+        ...row,
+        next_execution: nextExecutionDate(row.crontab),
+    };
+}
+
 export async function getJobByTagName(tagName: string): Promise<Job | null> {
     const [job] = await db<Job[]>`SELECT * FROM jobs WHERE tag_name = ${tagName};`;
     return job ?? null;
@@ -266,6 +301,10 @@ export interface JobListItem extends Job {
     application_color: string | null;
     last_execution: Date | null;
     next_execution: Date | null;
+};
+
+export interface JobDetails extends JobListItem {
+    agent_name: string | null;
 };
 
 export type JobSettingsInput = {

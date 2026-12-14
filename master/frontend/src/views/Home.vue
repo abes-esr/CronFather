@@ -245,6 +245,13 @@ function errorMessage(error: unknown) {
               <span v-if="cell.column.id === 'start_timestamp'">
                 {{ formatDateTime(row.original.start_timestamp) }}
               </span>
+              <RouterLink
+                v-else-if="cell.column.id === 'job_name' && (row.original.display_name || row.original.tag_name)"
+                class="job-link"
+                :to="{name: 'job', params: {id: String(row.original.job_id)}}"
+              >
+                {{ jobLabel(row.original) }}
+              </RouterLink>
               <span v-else-if="cell.column.id === 'job_name'">
                 {{ jobLabel(row.original) }}
               </span>
@@ -355,6 +362,16 @@ select {
   border-radius: 6px;
   background: var(--bg);
   color: var(--text-h);
+}
+
+.job-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.job-link:hover {
+  text-decoration: underline;
 }
 
 .app,

@@ -5,7 +5,7 @@ import packageFile from "./package.json";
 
 // API
 import {createApplication, deleteApplication, getApplication, getApplications, updateApplication} from "./api/applications";
-import {deleteJob, getJob, getJobs, parseJobPayload, parseJobSettingsPayload, updateJob, updateJobSettings, upsertJob} from "./api/jobs";
+import {deleteJob, getJob, getJobDetails, getJobs, parseJobPayload, parseJobSettingsPayload, updateJob, updateJobSettings, upsertJob} from "./api/jobs";
 import {createAgent, deleteAgent, getAgents, updateAgent} from "./api/agents";
 import {addCorsToRoutes, CORS_HEADERS, withCors} from "./api/cors";
 import {
@@ -329,6 +329,17 @@ export async function startServer() {
                     }
                 },
                 "/v1/jobs/:id": {
+                    GET: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        const job = await getJobDetails(id);
+                        if (!job) {
+                            return new Response("Job not found", {status: 404});
+                        }
+                        return Response.json(job, {status: 200});
+                    },
                     PUT: async req => {
                         return handleJobUpdate(req);
                     },

@@ -448,6 +448,51 @@ describe("+ API routes tests", () => {
             });
         });
 
+        describe("GET /v1/jobs/:id", () => {
+            test("Returns the seeded job with application, agent and next execution", async () => {
+                const before = Date.now();
+                const res = await fetch(`${API_URL}/v1/jobs/1`);
+                expect(res.status).toBe(200);
+
+                const job = await res.json() as {
+                    last_execution: string | null;
+                    next_execution: string | null;
+                    [key: string]: unknown;
+                };
+                expect(job).toMatchObject({
+                    id: 1,
+                    tag_name: "gamma-job",
+                    display_name: "Gamma job",
+                    description: null,
+                    crontab: "* * * * *",
+                    logfile: null,
+                    errorfile: null,
+                    application_id: 3,
+                    application_name: "Gamma",
+                    application_color: null,
+                    agent_id: 1,
+                    agent_name: "Agent 1",
+                    supervision_file: "/tmp/gamma.sup",
+                });
+                expect(new Date(job.last_execution as string).toISOString()).toBe("2026-01-01T10:00:00.000Z");
+                const next = new Date(job.next_execution as string);
+                expect(next.getTime()).toBeGreaterThan(before);
+                expect(next.getTime()).toBeLessThanOrEqual(before + 60_000);
+            });
+
+            test("Rejects an invalid id", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/abc`);
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid id");
+            });
+
+            test("Rejects a missing job", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/999999`);
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Job not found");
+            });
+        });
+
         describe("GET /v1/jobs/:id/executions", () => {
             test("Returns seeded executions for the job", async () => {
                 const res = await fetch(`${API_URL}/v1/jobs/1/executions`);

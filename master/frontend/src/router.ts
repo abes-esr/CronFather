@@ -4,6 +4,7 @@ import Home from './views/Home.vue'
 import Errors from './views/Errors.vue'
 import Agents from './views/Agents.vue'
 import Jobs from './views/Jobs.vue'
+import Job from './views/Job.vue'
 import Settings from './views/Settings.vue'
 import SettingsApplications from './views/settings/Applications.vue'
 import SettingsAgents from './views/settings/Agents.vue'
@@ -23,6 +24,7 @@ export const router = createRouter({
         {path: 'jobs', name: 'jobs', component: Jobs},
       ],
     },
+    {path: '/job/:id', name: 'job', component: Job},
     {
       path: '/settings',
       component: Settings,

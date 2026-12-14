@@ -6,6 +6,10 @@ export function getJobs() {
   return apiRequest<JobListItem[]>('/v1/jobs')
 }
 
+export function getJob(id: number) {
+  return apiRequest<JobDetails>(`/v1/jobs/${id}`)
+}
+
 export function updateJob(
   id: number,
   displayName: string,
@@ -51,4 +55,8 @@ export interface JobListItem extends Job {
   application_color: string | null
   last_execution: string | null
   next_execution: string | null
+}
+
+export interface JobDetails extends JobListItem {
+  agent_name: string | null
 }

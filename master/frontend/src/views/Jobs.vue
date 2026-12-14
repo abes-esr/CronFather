@@ -275,8 +275,15 @@ function errorMessage(error: unknown) {
               :key="cell.id"
               :class="{actions: cell.column.id === 'actions'}"
             >
+              <RouterLink
+                v-if="cell.column.id === 'display_name'"
+                class="job-link"
+                :to="`/job/${row.original.id}`"
+              >
+                {{ row.original.display_name }}
+              </RouterLink>
               <span
-                v-if="cell.column.id === 'application_name'"
+                v-else-if="cell.column.id === 'application_name'"
                 class="app"
               >
                 <span
@@ -416,6 +423,15 @@ select {
   border-radius: 6px;
   background: var(--bg);
   color: var(--text-h);
+}
+
+.job-link {
+  color: var(--text-h);
+  text-decoration: none;
+}
+
+.job-link:hover {
+  text-decoration: underline;
 }
 
 .app {
