@@ -2,7 +2,11 @@ import {apiRequest} from './request'
 
 
 export function getExecutions() {
-  return apiRequest<Execution[]>('/v1/executions')
+  return apiRequest<ExecutionListItem[]>('/v1/executions')
+}
+
+export function getErrorExecutions() {
+  return apiRequest<ExecutionListItem[]>('/v1/executions/errors')
 }
 
 export function deleteExecution(id: number | string) {
@@ -24,4 +28,14 @@ export interface Execution {
 export interface ExecutionWithJob extends Execution {
   tag_name: string
   display_name: string
+}
+
+export interface ExecutionListItem extends Execution {
+  tag_name: string | null
+  display_name: string | null
+  application_id: number | null
+  application_name: string | null
+  application_color: string | null
+  agent_id: number | null
+  agent_name: string | null
 }

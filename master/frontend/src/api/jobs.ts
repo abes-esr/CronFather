@@ -3,7 +3,7 @@ import type {Execution} from './executions'
 
 
 export function getJobs() {
-  return apiRequest<Job[]>('/v1/jobs')
+  return apiRequest<JobListItem[]>('/v1/jobs')
 }
 
 export function updateJob(
@@ -44,4 +44,11 @@ export interface Job {
   application_id: number | null
   agent_id: number
   supervision_file: string
+}
+
+export interface JobListItem extends Job {
+  application_name: string | null
+  application_color: string | null
+  last_execution: string | null
+  next_execution: string | null
 }

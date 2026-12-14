@@ -222,8 +222,8 @@ describe("+ API routes tests", () => {
 
                 const agents = await res.json();
                 expect(agents).toEqual([
-                    {id: 1, name: "Agent 1", host: "agent-1.local", last_update: null, hash_token: "testhash", scope: "DEV"},
-                    {id: 2, name: "Agent 2", host: "agent-2.local", last_update: null, hash_token: "testhash2", scope: "PROD"},
+                    {id: 1, name: "Agent 1", host: "agent-1.local", last_update: null, hash_token: "testhash", scope: "DEV", job_count: 1},
+                    {id: 2, name: "Agent 2", host: "agent-2.local", last_update: null, hash_token: "testhash2", scope: "PROD", job_count: 0},
                 ]);
                 expect(AGENTS.testhash?.id).toBe(1);
                 expect(AGENTS.testhash2?.id).toBe(2);
@@ -417,24 +417,34 @@ describe("+ API routes tests", () => {
 
         describe("GET /v1/jobs", () => {
             test("Returns seeded jobs ordered by tag_name", async () => {
+                const before = Date.now();
                 const res = await fetch(`${API_URL}/v1/jobs`);
                 expect(res.status).toBe(200);
 
-                const jobs = await res.json();
-                expect(jobs).toEqual([
-                    {
-                        id: 1,
-                        tag_name: "gamma-job",
-                        display_name: "Gamma job",
-                        description: null,
-                        crontab: "* * * * *",
-                        logfile: null,
-                        errorfile: null,
-                        application_id: 3,
-                        agent_id: 1,
-                        supervision_file: "/tmp/gamma.sup",
-                    },
-                ]);
+                const jobs = await res.json() as {
+                    last_execution: string | null;
+                    next_execution: string | null;
+                    [key: string]: unknown;
+                }[];
+                expect(jobs).toHaveLength(1);
+                expect(jobs[0]).toMatchObject({
+                    id: 1,
+                    tag_name: "gamma-job",
+                    display_name: "Gamma job",
+                    description: null,
+                    crontab: "* * * * *",
+                    logfile: null,
+                    errorfile: null,
+                    application_id: 3,
+                    application_name: "Gamma",
+                    application_color: null,
+                    agent_id: 1,
+                    supervision_file: "/tmp/gamma.sup",
+                });
+                expect(new Date(jobs[0]!.last_execution as string).toISOString()).toBe("2026-01-01T10:00:00.000Z");
+                const next = new Date(jobs[0]!.next_execution as string);
+                expect(next.getTime()).toBeGreaterThan(before);
+                expect(next.getTime()).toBeLessThanOrEqual(before + 60_000);
             });
         });
 
@@ -817,6 +827,13 @@ describe("+ API routes tests", () => {
                     status: string;
                     pid: number | null;
                     last_time_alive: string | null;
+                    tag_name: string | null;
+                    display_name: string | null;
+                    application_id: number | null;
+                    application_name: string | null;
+                    application_color: string | null;
+                    agent_id: number | null;
+                    agent_name: string | null;
                 }[];
                 expect(executions).toHaveLength(1);
                 expect(Number(executions[0]!.id)).toBe(1);
@@ -827,8 +844,96 @@ describe("+ API routes tests", () => {
                     status: "pending",
                     pid: 1234,
                     last_time_alive: null,
+                    tag_name: null,
+                    display_name: null,
+                    application_id: null,
+                    application_name: null,
+                    application_color: null,
+                    agent_id: null,
+                    agent_name: null,
                 });
                 expect(new Date(executions[0]!.start_timestamp).toISOString()).toBe("2026-01-01T10:00:00.000Z");
+            });
+        });
+
+        describe("GET /v1/executions/errors", () => {
+            test("Returns an empty list when there are no error executions", async () => {
+                const res = await fetch(`${API_URL}/v1/executions/errors`);
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual([]);
+            });
+
+            test("Returns latest error executions ordered by start_timestamp", async () => {
+                const jobRes = await fetch(`${API_URL}/v1/jobs`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_name: "error-list-job",
+                        display_name: "Error list job",
+                        crontab: "* * * * *",
+                        supervision_file: "/tmp/error-list.sup",
+                    }),
+                });
+                expect(jobRes.status).toBe(201);
+                const job = await jobRes.json() as {id: number};
+
+                const earlier = await fetch(`${API_URL}/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        job_id: job.id,
+                        start_timestamp: "2026-03-01T10:00:00Z",
+                        status: "error",
+                    }),
+                });
+                expect(earlier.status).toBe(201);
+                const earlierExecution = await earlier.json() as {id: number | string};
+
+                const later = await fetch(`${API_URL}/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        job_id: job.id,
+                        start_timestamp: "2026-03-02T10:00:00Z",
+                        status: "error",
+                    }),
+                });
+                expect(later.status).toBe(201);
+                const laterExecution = await later.json() as {id: number | string};
+
+                const success = await fetch(`${API_URL}/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        job_id: job.id,
+                        start_timestamp: "2026-03-03T10:00:00Z",
+                        status: "success",
+                    }),
+                });
+                expect(success.status).toBe(201);
+
+                const res = await fetch(`${API_URL}/v1/executions/errors`);
+                expect(res.status).toBe(200);
+                const executions = await res.json() as {
+                    id: number | string;
+                    job_id: number;
+                    status: string;
+                    display_name: string | null;
+                    agent_name: string | null;
+                    start_timestamp: string;
+                }[];
+                expect(executions.every(item => item.status === "error")).toBe(true);
+                expect(executions.map(item => Number(item.id))).toEqual([
+                    Number(laterExecution.id),
+                    Number(earlierExecution.id),
+                ]);
+                expect(executions[0]).toMatchObject({
+                    job_id: job.id,
+                    status: "error",
+                    tag_name: "error-list-job",
+                    display_name: "Error list job",
+                    agent_name: "Agent 1",
+                });
             });
         });
 

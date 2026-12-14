@@ -13,6 +13,7 @@ import {
     createExecution,
     deleteExecution,
     getExecution,
+    getErrorExecutions,
     getExecutions,
     getExecutionsByApplicationId,
     getExecutionsByJobId,
@@ -367,6 +368,12 @@ export async function startServer() {
                 },
 
                 // Executions
+                "/v1/executions/errors": {
+                    GET: async () => {
+                        const executions = await getErrorExecutions();
+                        return Response.json(executions, {status: 200});
+                    }
+                },
                 "/v1/executions": {
                     GET: async () => {
                         const executions = await getExecutions();

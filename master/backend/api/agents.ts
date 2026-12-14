@@ -14,8 +14,28 @@ export function generateHashToken(): string {
 
 
 // Data
-export async function getAgents(): Promise<Agent[]> {
-    return await db`SELECT * FROM agents ORDER BY name ASC;`;
+export async function getAgents(): Promise<AgentListItem[]> {
+    const rows = await db<AgentListItem[]>`
+        SELECT
+            agents.id,
+            agents.name,
+            agents.host,
+            agents.last_update,
+            agents.hash_token,
+            agents.scope,
+            COUNT(jobs.id)::int AS job_count
+        FROM agents
+        LEFT JOIN jobs ON jobs.agent_id = agents.id
+        GROUP BY
+            agents.id,
+            agents.name,
+            agents.host,
+            agents.last_update,
+            agents.hash_token,
+            agents.scope
+        ORDER BY agents.name ASC;
+    `;
+    return rows.map(row => ({...row, job_count: Number(row.job_count)}));
 }
 
 export async function createAgent(name: string, host: string, scope: string): Promise<Agent> {
@@ -91,4 +111,8 @@ export interface Agent {
     last_update: Date | null;
     hash_token: string;
     scope: string;
+};
+
+export interface AgentListItem extends Agent {
+    job_count: number;
 };

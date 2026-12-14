@@ -1,10 +1,45 @@
 // Libs
+import {nextCronDate} from "@/crontab";
 import {db} from "@/database/database";
 
 
 // Data
-export async function getJobs(): Promise<Job[]> {
-    return await db`SELECT * FROM jobs ORDER BY tag_name ASC;`;
+export async function getJobs(): Promise<JobListItem[]> {
+    const rows = await db<Omit<JobListItem, "next_execution">[]>`
+        SELECT
+            jobs.id,
+            jobs.tag_name,
+            jobs.display_name,
+            jobs.description,
+            jobs.crontab,
+            jobs.logfile,
+            jobs.errorfile,
+            jobs.application_id,
+            jobs.agent_id,
+            jobs.supervision_file,
+            applications.name AS application_name,
+            applications.color AS application_color,
+            (
+                SELECT MAX(executions.start_timestamp)
+                FROM executions
+                WHERE executions.job_id = jobs.id
+            ) AS last_execution
+        FROM jobs
+        LEFT JOIN applications ON applications.id = jobs.application_id
+        ORDER BY jobs.tag_name ASC;
+    `;
+    return rows.map(job => ({
+        ...job,
+        next_execution: nextExecutionDate(job.crontab),
+    }));
+}
+
+function nextExecutionDate(crontab: string): Date | null {
+    try {
+        return nextCronDate(crontab);
+    } catch {
+        return null;
+    }
 }
 
 export async function getJob(id: number): Promise<Job | null> {
@@ -224,6 +259,13 @@ export interface Job {
     application_id: number | null;
     agent_id: number;
     supervision_file: string;
+};
+
+export interface JobListItem extends Job {
+    application_name: string | null;
+    application_color: string | null;
+    last_execution: Date | null;
+    next_execution: Date | null;
 };
 
 export type JobSettingsInput = {

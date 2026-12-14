@@ -6,15 +6,16 @@ import {getJob} from "@/api/jobs";
 const JOB_STATUSES = ["success", "error", "pending", "blocked", "cancelled", "planned"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
 export const EXECUTIONS_LIST_LIMIT = 200;
+export const EXECUTIONS_ERRORS_LIMIT = 100;
 
 
 // Data
-export async function getExecutions(): Promise<Execution[]> {
-    return await db`
-        SELECT * FROM executions
-        ORDER BY start_timestamp DESC, id DESC
-        LIMIT ${EXECUTIONS_LIST_LIMIT};
-    `;
+export async function getExecutions(): Promise<ExecutionListItem[]> {
+    return await listExecutions(EXECUTIONS_LIST_LIMIT);
+}
+
+export async function getErrorExecutions(): Promise<ExecutionListItem[]> {
+    return await listExecutions(EXECUTIONS_ERRORS_LIMIT, "error");
 }
 
 export async function getExecutionsByJobId(jobId: number): Promise<Execution[]> {
@@ -166,6 +167,33 @@ export function parseExecutionUpdatePayload(body: unknown): ExecutionUpdate | st
 
 
 // Utils
+async function listExecutions(limit: number, status?: JobStatus): Promise<ExecutionListItem[]> {
+    const statusFilter = status ? db`AND executions.status = ${status}` : db``;
+    return await db`
+        SELECT
+            executions.id,
+            executions.job_id,
+            executions.start_timestamp,
+            executions.status,
+            executions.pid,
+            executions.last_time_alive,
+            jobs.tag_name,
+            jobs.display_name,
+            jobs.application_id,
+            applications.name AS application_name,
+            applications.color AS application_color,
+            jobs.agent_id,
+            agents.name AS agent_name
+        FROM executions
+        LEFT JOIN jobs ON jobs.id = executions.job_id
+        LEFT JOIN applications ON applications.id = jobs.application_id
+        LEFT JOIN agents ON agents.id = jobs.agent_id
+        WHERE TRUE ${statusFilter}
+        ORDER BY executions.start_timestamp DESC, executions.id DESC
+        LIMIT ${limit};
+    `;
+}
+
 function readTimestamp(value: unknown): Date | null {
     if (value instanceof Date && !Number.isNaN(value.getTime())) {
         return value;
@@ -214,6 +242,16 @@ export interface Execution {
 export interface ExecutionWithJob extends Execution {
     tag_name: string;
     display_name: string;
+};
+
+export interface ExecutionListItem extends Execution {
+    tag_name: string | null;
+    display_name: string | null;
+    application_id: number | null;
+    application_name: string | null;
+    application_color: string | null;
+    agent_id: number | null;
+    agent_name: string | null;
 };
 
 export type ExecutionInput = {

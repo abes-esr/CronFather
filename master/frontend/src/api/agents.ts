@@ -2,7 +2,7 @@ import {apiRequest} from './request'
 
 
 export function getAgents() {
-  return apiRequest<Agent[]>('/v1/agents')
+  return apiRequest<AgentListItem[]>('/v1/agents')
 }
 
 export function createAgent(name: string, host: string, scope = 'DEV') {
@@ -33,4 +33,8 @@ export interface Agent {
   last_update: string | null
   hash_token: string
   scope: string
+}
+
+export interface AgentListItem extends Agent {
+  job_count: number
 }
