@@ -5,6 +5,9 @@ import Errors from './views/Errors.vue'
 import Agents from './views/Agents.vue'
 import Jobs from './views/Jobs.vue'
 import Settings from './views/Settings.vue'
+import SettingsApplications from './views/settings/Applications.vue'
+import SettingsAgents from './views/settings/Agents.vue'
+import SettingsJobs from './views/settings/Jobs.vue'
 import NotFound from './views/NotFound.vue'
 
 export const router = createRouter({
@@ -20,7 +23,16 @@ export const router = createRouter({
         {path: 'jobs', name: 'jobs', component: Jobs},
       ],
     },
-    {path: '/settings', name: 'settings', component: Settings},
+    {
+      path: '/settings',
+      component: Settings,
+      children: [
+        {path: '', redirect: {name: 'settings-applications'}},
+        {path: 'applications', name: 'settings-applications', component: SettingsApplications},
+        {path: 'agents', name: 'settings-agents', component: SettingsAgents},
+        {path: 'jobs', name: 'settings-jobs', component: SettingsJobs},
+      ],
+    },
     {path: '/:pathMatch(.*)*', name: 'not-found', component: NotFound},
   ],
 })

@@ -6,6 +6,22 @@ export function getJobs() {
   return apiRequest<Job[]>('/v1/jobs')
 }
 
+export function updateJob(
+  id: number,
+  displayName: string,
+  description: string | null,
+  applicationId: number | null,
+) {
+  return apiRequest<Job>(`/v1/jobs/${id}/settings`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      display_name: displayName,
+      description,
+      application_id: applicationId,
+    }),
+  })
+}
+
 export function deleteJob(id: number) {
   return apiRequest<Job>(`/v1/jobs/${id}`, {
     method: 'DELETE',

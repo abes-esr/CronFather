@@ -5,7 +5,7 @@ export function getAgents() {
   return apiRequest<Agent[]>('/v1/agents')
 }
 
-export function createAgent(name: string, host: string, scope: string) {
+export function createAgent(name: string, host: string, scope = 'DEV') {
   return apiRequest<Agent>('/v1/agents', {
     method: 'POST',
     body: JSON.stringify({name, host, scope}),

@@ -686,6 +686,89 @@ describe("+ API routes tests", () => {
             });
         });
 
+        describe("PATCH /v1/jobs/:id/settings", () => {
+            test("Updates UI-owned fields without agent auth", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/1/settings`, {
+                    method: "PATCH",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({
+                        display_name: "Gamma settings",
+                        description: "From UI",
+                        application_id: 1,
+                    }),
+                });
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual({
+                    id: 1,
+                    tag_name: "gamma-job",
+                    display_name: "Gamma settings",
+                    description: "From UI",
+                    crontab: "10 * * * *",
+                    logfile: null,
+                    errorfile: null,
+                    application_id: 1,
+                    agent_id: 1,
+                    supervision_file: "/tmp/gamma.sup",
+                });
+            });
+
+            test("Clears application_id", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/1/settings`, {
+                    method: "PATCH",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({
+                        display_name: "Gamma settings",
+                        description: null,
+                        application_id: null,
+                    }),
+                });
+                expect(res.status).toBe(200);
+                const job = await res.json() as {application_id: number | null; description: string | null};
+                expect(job.application_id).toBeNull();
+                expect(job.description).toBeNull();
+            });
+
+            test("Rejects an empty display_name", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/1/settings`, {
+                    method: "PATCH",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({display_name: "  ", application_id: 1}),
+                });
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid display_name");
+            });
+
+            test("Rejects an unknown application_id", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/1/settings`, {
+                    method: "PATCH",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({display_name: "Gamma settings", application_id: 999999}),
+                });
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Application not found");
+            });
+
+            test("Rejects an invalid id", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/abc/settings`, {
+                    method: "PATCH",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({display_name: "Nope"}),
+                });
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid id");
+            });
+
+            test("Rejects a missing job", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/999999/settings`, {
+                    method: "PATCH",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({display_name: "Nope"}),
+                });
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Job not found");
+            });
+        });
+
         describe("DELETE /v1/jobs/:id", () => {
             test("Deletes a job", async () => {
                 const res = await fetch(`${API_URL}/v1/jobs/1`, {method: "DELETE"});

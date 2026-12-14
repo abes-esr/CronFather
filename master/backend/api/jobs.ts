@@ -86,6 +86,21 @@ export async function updateJob(id: number, input: JobInput): Promise<Job | null
     }
 }
 
+export async function updateJobSettings(id: number, input: JobSettingsInput): Promise<Job | null> {
+    await assertApplication(input.application_id);
+
+    const [job] = await db<Job[]>`
+        UPDATE jobs
+        SET
+            display_name = ${input.display_name},
+            description = ${input.description},
+            application_id = ${input.application_id}
+        WHERE id = ${id}
+        RETURNING *;
+    `;
+    return job ?? null;
+}
+
 export async function deleteJob(id: number): Promise<Job | null> {
     const [job] = await db<Job[]>`
         DELETE FROM jobs
@@ -131,6 +146,27 @@ export function parseJobPayload(body: unknown): Omit<JobInput, "agent_id"> | str
         errorfile: readOptionalString(payload.errorfile),
         application_id,
         supervision_file,
+    };
+}
+
+export function parseJobSettingsPayload(body: unknown): JobSettingsInput | string {
+    if (!body || typeof body !== "object") {
+        return "Invalid body";
+    }
+    const payload = body as Record<string, unknown>;
+    const display_name = readRequiredString(payload.display_name);
+    const application_id = readOptionalApplicationId(payload.application_id);
+    if (application_id === "invalid") {
+        return "Invalid application_id";
+    }
+    if (!display_name) {
+        return "Invalid display_name";
+    }
+
+    return {
+        display_name,
+        description: readOptionalString(payload.description),
+        application_id,
     };
 }
 
@@ -188,6 +224,12 @@ export interface Job {
     application_id: number | null;
     agent_id: number;
     supervision_file: string;
+};
+
+export type JobSettingsInput = {
+    display_name: string;
+    description: string | null;
+    application_id: number | null;
 };
 
 export type JobInput = {

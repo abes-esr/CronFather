@@ -5,7 +5,7 @@ import packageFile from "./package.json";
 
 // API
 import {createApplication, deleteApplication, getApplication, getApplications, updateApplication} from "./api/applications";
-import {deleteJob, getJob, getJobs, parseJobPayload, updateJob, upsertJob} from "./api/jobs";
+import {deleteJob, getJob, getJobs, parseJobPayload, parseJobSettingsPayload, updateJob, updateJobSettings, upsertJob} from "./api/jobs";
 import {createAgent, deleteAgent, getAgents, updateAgent} from "./api/agents";
 import {addCorsToRoutes, CORS_HEADERS, withCors} from "./api/cors";
 import {
@@ -62,6 +62,31 @@ async function handleJobUpdate(req: Request & {params: {id: string}}) {
         }
         if (error instanceof Error && error.message === "Tag already exists") {
             return new Response("Tag already exists", {status: 409});
+        }
+        throw error;
+    }
+}
+
+async function handleJobSettingsUpdate(req: Request & {params: {id: string}}) {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+        return new Response("Invalid id", {status: 400});
+    }
+
+    const parsed = parseJobSettingsPayload(await req.json());
+    if (typeof parsed === "string") {
+        return new Response(parsed, {status: 400});
+    }
+
+    try {
+        const job = await updateJobSettings(id, parsed);
+        if (!job) {
+            return new Response("Job not found", {status: 404});
+        }
+        return Response.json(job, {status: 200});
+    } catch (error) {
+        if (error instanceof Error && error.message === "Application not found") {
+            return new Response("Application not found", {status: 400});
         }
         throw error;
     }
@@ -319,6 +344,11 @@ export async function startServer() {
                             return new Response("Job not found", {status: 404});
                         }
                         return Response.json(job, {status: 200});
+                    }
+                },
+                "/v1/jobs/:id/settings": {
+                    PATCH: async req => {
+                        return handleJobSettingsUpdate(req);
                     }
                 },
                 "/v1/jobs/:id/executions": {
