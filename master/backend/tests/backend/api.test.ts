@@ -335,4 +335,290 @@ describe("+ API routes tests", () => {
             });
         });
     });
+
+
+    describe("/v1/jobs", () => {
+        const ownerHeaders = {
+            "Content-Type": "application/json",
+            Authorization: "Bearer testhash",
+        };
+        const jobBody = {
+            tag_name: "alpha-job",
+            display_name: "Alpha job",
+            description: "Seeded application job",
+            crontab: "0 * * * *",
+            logfile: "/tmp/alpha.log",
+            errorfile: "/tmp/alpha.err",
+            supervision_file: "/tmp/alpha.sup",
+        };
+
+        describe("GET /v1/jobs", () => {
+            test("Returns seeded jobs ordered by tag_name", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs`);
+                expect(res.status).toBe(200);
+
+                const jobs = await res.json();
+                expect(jobs).toEqual([
+                    {
+                        id: 1,
+                        tag_name: "gamma-job",
+                        display_name: "Gamma job",
+                        description: null,
+                        crontab: "* * * * *",
+                        logfile: null,
+                        errorfile: null,
+                        application_id: 3,
+                        agent_id: 1,
+                        supervision_file: "/tmp/gamma.sup",
+                    },
+                ]);
+            });
+        });
+
+        describe("POST /v1/jobs", () => {
+            test("Rejects a missing token", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify(jobBody),
+                });
+                expect(res.status).toBe(401);
+                expect(await res.text()).toBe("Unauthorized");
+            });
+
+            test("Rejects an unknown token", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: "Bearer unknown-token",
+                    },
+                    body: JSON.stringify(jobBody),
+                });
+                expect(res.status).toBe(401);
+            });
+
+            test("Creates a job for the authenticated agent", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify(jobBody),
+                });
+                expect(res.status).toBe(201);
+                expect(await res.json()).toEqual({
+                    id: expect.any(Number),
+                    tag_name: "alpha-job",
+                    display_name: "Alpha job",
+                    description: "Seeded application job",
+                    crontab: "0 * * * *",
+                    logfile: "/tmp/alpha.log",
+                    errorfile: "/tmp/alpha.err",
+                    application_id: null,
+                    agent_id: 1,
+                    supervision_file: "/tmp/alpha.sup",
+                });
+            });
+
+            test("Updates an existing job with the same tag_name", async () => {
+                const created = await fetch(`${API_URL}/v1/jobs`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify(jobBody),
+                });
+                const original = await created.json() as {id: number};
+
+                const res = await fetch(`${API_URL}/v1/jobs`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        ...jobBody,
+                        display_name: "Alpha job updated",
+                        crontab: "15 * * * *",
+                    }),
+                });
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual({
+                    id: original.id,
+                    tag_name: "alpha-job",
+                    display_name: "Alpha job updated",
+                    description: "Seeded application job",
+                    crontab: "15 * * * *",
+                    logfile: "/tmp/alpha.log",
+                    errorfile: "/tmp/alpha.err",
+                    application_id: null,
+                    agent_id: 1,
+                    supervision_file: "/tmp/alpha.sup",
+                });
+            });
+
+            test("Rejects upserting a tag_name owned by another agent", async () => {
+                const created = await fetch(`${API_URL}/v1/agents`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({name: "Job Upsert Intruder", host: "upsert-intruder.local"}),
+                });
+                const intruder = await created.json() as {hash_token: string};
+                const res = await fetch(`${API_URL}/v1/jobs`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${intruder.hash_token}`,
+                    },
+                    body: JSON.stringify({
+                        tag_name: "gamma-job",
+                        display_name: "Hijacked",
+                        crontab: "* * * * *",
+                        application_id: 3,
+                        supervision_file: "/tmp/gamma.sup",
+                    }),
+                });
+                expect(res.status).toBe(403);
+                expect(await res.text()).toBe("Forbidden");
+            });
+
+            test("Rejects an invalid tag_name", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({...jobBody, tag_name: "  "}),
+                });
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid tag_name");
+            });
+
+            test("Rejects an unknown application_id", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({...jobBody, tag_name: "other-job", application_id: 999999}),
+                });
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Application not found");
+            });
+        });
+
+        describe("PUT /v1/jobs/:id", () => {
+            test("Updates a job owned by the authenticated agent", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/1`, {
+                    method: "PUT",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_name: "gamma-job",
+                        display_name: "Gamma job updated",
+                        crontab: "5 * * * *",
+                        supervision_file: "/tmp/gamma.sup",
+                    }),
+                });
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual({
+                    id: 1,
+                    tag_name: "gamma-job",
+                    display_name: "Gamma job updated",
+                    description: null,
+                    crontab: "5 * * * *",
+                    logfile: null,
+                    errorfile: null,
+                    application_id: 3,
+                    agent_id: 1,
+                    supervision_file: "/tmp/gamma.sup",
+                });
+            });
+
+            test("Rejects an update from another agent", async () => {
+                const created = await fetch(`${API_URL}/v1/agents`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({name: "Job Intruder", host: "intruder.local"}),
+                });
+                const intruder = await created.json() as {hash_token: string};
+                const res = await fetch(`${API_URL}/v1/jobs/1`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${intruder.hash_token}`,
+                    },
+                    body: JSON.stringify({
+                        tag_name: "gamma-job",
+                        display_name: "Hijacked",
+                        crontab: "* * * * *",
+                        application_id: 3,
+                        supervision_file: "/tmp/gamma.sup",
+                    }),
+                });
+                expect(res.status).toBe(403);
+                expect(await res.text()).toBe("Forbidden");
+            });
+
+            test("Rejects a missing token", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/1`, {
+                    method: "PUT",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({
+                        tag_name: "gamma-job",
+                        display_name: "Nope",
+                        crontab: "* * * * *",
+                        application_id: 3,
+                        supervision_file: "/tmp/gamma.sup",
+                    }),
+                });
+                expect(res.status).toBe(401);
+            });
+
+            test("Rejects a missing job", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/999999`, {
+                    method: "PUT",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_name: "missing-job",
+                        display_name: "Missing",
+                        crontab: "* * * * *",
+                        application_id: 1,
+                        supervision_file: "/tmp/missing.sup",
+                    }),
+                });
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Job not found");
+            });
+        });
+
+        describe("PATCH /v1/jobs/:id", () => {
+            test("Updates a job with the same ownership rules as PUT", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/1`, {
+                    method: "PATCH",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_name: "gamma-job",
+                        display_name: "Gamma via patch",
+                        crontab: "10 * * * *",
+                        application_id: 3,
+                        supervision_file: "/tmp/gamma.sup",
+                    }),
+                });
+                expect(res.status).toBe(200);
+                const job = await res.json() as {display_name: string; agent_id: number};
+                expect(job.display_name).toBe("Gamma via patch");
+                expect(job.agent_id).toBe(1);
+            });
+        });
+
+        describe("DELETE /v1/jobs/:id", () => {
+            test("Deletes a job", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/1`, {method: "DELETE"});
+                expect(res.status).toBe(200);
+                const job = await res.json() as {id: number; tag_name: string};
+                expect(job.id).toBe(1);
+                expect(job.tag_name).toBe("gamma-job");
+
+                const list = await fetch(`${API_URL}/v1/jobs`);
+                const jobs = await list.json() as {id: number}[];
+                expect(jobs.map(item => item.id)).not.toContain(1);
+            });
+
+            test("Rejects a missing job", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/999999`, {method: "DELETE"});
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Job not found");
+            });
+        });
+    });
 });

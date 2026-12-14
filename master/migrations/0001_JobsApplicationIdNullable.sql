@@ -1,0 +1,1 @@
+ALTER TABLE jobs ALTER COLUMN application_id DROP NOT NULL;

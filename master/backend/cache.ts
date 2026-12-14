@@ -28,3 +28,14 @@ export function setCachedAgent(agent: Agent) {
 export function removeCachedAgent(hashToken: string) {
     delete AGENTS[hashToken];
 }
+
+export function getAgentFromRequest(req: Request): Agent | undefined {
+    const authorization = req.headers.get("authorization") ?? "";
+    const token = authorization.toLowerCase().startsWith("bearer ")
+        ? authorization.slice(7).trim()
+        : (req.headers.get("x-hash-token") ?? "").trim();
+    if (!token) {
+        return undefined;
+    }
+    return AGENTS[token];
+}

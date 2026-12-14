@@ -1,0 +1,203 @@
+// Libs
+import {db} from "@/database/database";
+
+
+// Data
+export async function getJobs(): Promise<Job[]> {
+    return await db`SELECT * FROM jobs ORDER BY tag_name ASC;`;
+}
+
+export async function getJob(id: number): Promise<Job | null> {
+    const [job] = await db<Job[]>`SELECT * FROM jobs WHERE id = ${id};`;
+    return job ?? null;
+}
+
+export async function getJobByTagName(tagName: string): Promise<Job | null> {
+    const [job] = await db<Job[]>`SELECT * FROM jobs WHERE tag_name = ${tagName};`;
+    return job ?? null;
+}
+
+export async function upsertJob(input: JobInput): Promise<{job: Job; created: boolean}> {
+    const existing = await getJobByTagName(input.tag_name);
+    if (existing) {
+        if (existing.agent_id !== input.agent_id) {
+            throw new Error("Forbidden");
+        }
+        const job = await updateJob(existing.id, input);
+        if (!job) {
+            throw new Error("Job not created");
+        }
+        return {job, created: false};
+    }
+
+    const job = await createJob(input);
+    return {job, created: true};
+}
+
+export async function createJob(input: JobInput): Promise<Job> {
+    await assertApplication(input.application_id);
+
+    try {
+        const [job] = await db<Job[]>`
+            INSERT INTO jobs (
+                tag_name, display_name, description, crontab,
+                logfile, errorfile, application_id, agent_id, supervision_file
+            )
+            VALUES (
+                ${input.tag_name}, ${input.display_name}, ${input.description}, ${input.crontab},
+                ${input.logfile}, ${input.errorfile}, ${input.application_id}, ${input.agent_id},
+                ${input.supervision_file}
+            )
+            RETURNING *;
+        `;
+        if (!job) {
+            throw new Error("Job not created");
+        }
+        return job;
+    } catch (error) {
+        if (error instanceof Error && error.message.includes("unique_tag")) {
+            throw new Error("Tag already exists");
+        }
+        throw error;
+    }
+}
+
+export async function updateJob(id: number, input: JobInput): Promise<Job | null> {
+    try {
+        const [job] = await db<Job[]>`
+            UPDATE jobs
+            SET
+                tag_name = ${input.tag_name},
+                display_name = ${input.display_name},
+                description = ${input.description},
+                crontab = ${input.crontab},
+                logfile = ${input.logfile},
+                errorfile = ${input.errorfile},
+                supervision_file = ${input.supervision_file}
+            WHERE id = ${id}
+            RETURNING *;
+        `;
+        return job ?? null;
+    } catch (error) {
+        if (error instanceof Error && error.message.includes("unique_tag")) {
+            throw new Error("Tag already exists");
+        }
+        throw error;
+    }
+}
+
+export async function deleteJob(id: number): Promise<Job | null> {
+    const [job] = await db<Job[]>`
+        DELETE FROM jobs
+        WHERE id = ${id}
+        RETURNING *;
+    `;
+    return job ?? null;
+}
+
+export function parseJobPayload(body: unknown): Omit<JobInput, "agent_id"> | string {
+    if (!body || typeof body !== "object") {
+        return "Invalid body";
+    }
+    const payload = body as Record<string, unknown>;
+    const tag_name = readRequiredString(payload.tag_name);
+    const display_name = readRequiredString(payload.display_name);
+    const crontab = readRequiredString(payload.crontab);
+    const supervision_file = readRequiredString(payload.supervision_file);
+    const application_id = readOptionalApplicationId(payload.application_id);
+    if (application_id === "invalid") {
+        return "Invalid application_id";
+    }
+
+    if (!tag_name) {
+        return "Invalid tag_name";
+    }
+    if (!display_name) {
+        return "Invalid display_name";
+    }
+    if (!crontab) {
+        return "Invalid crontab";
+    }
+    if (!supervision_file) {
+        return "Invalid supervision_file";
+    }
+
+    return {
+        tag_name,
+        display_name,
+        description: readOptionalString(payload.description),
+        crontab,
+        logfile: readOptionalString(payload.logfile),
+        errorfile: readOptionalString(payload.errorfile),
+        application_id,
+        supervision_file,
+    };
+}
+
+
+// Utils
+function readRequiredString(value: unknown): string {
+    if (typeof value !== "string") {
+        return "";
+    }
+    return value.trim();
+}
+
+function readOptionalString(value: unknown): string | null {
+    if (value === undefined || value === null) {
+        return null;
+    }
+    if (typeof value !== "string") {
+        return null;
+    }
+    const trimmed = value.trim();
+    return trimmed ? trimmed : null;
+}
+
+function readOptionalApplicationId(value: unknown): number | null | "invalid" {
+    if (value === undefined || value === null || value === "") {
+        return null;
+    }
+    const applicationId = Number(value);
+    if (!Number.isInteger(applicationId) || applicationId < 1) {
+        return "invalid";
+    }
+    return applicationId;
+}
+
+async function assertApplication(applicationId: number | null) {
+    if (applicationId === null) {
+        return;
+    }
+    const [application] = await db`SELECT id FROM applications WHERE id = ${applicationId};`;
+    if (!application) {
+        throw new Error("Application not found");
+    }
+}
+
+
+// Types
+export interface Job {
+    id: number;
+    tag_name: string;
+    display_name: string;
+    description: string | null;
+    crontab: string;
+    logfile: string | null;
+    errorfile: string | null;
+    application_id: number | null;
+    agent_id: number;
+    supervision_file: string;
+};
+
+export type JobInput = {
+    tag_name: string;
+    display_name: string;
+    description: string | null;
+    crontab: string;
+    logfile: string | null;
+    errorfile: string | null;
+    application_id: number | null;
+    agent_id: number;
+    supervision_file: string;
+};

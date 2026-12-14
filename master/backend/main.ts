@@ -1,14 +1,57 @@
 // Libs
 import {migrate} from "./database/versionManager";
-import {initCache} from "./cache";
+import {getAgentFromRequest, initCache} from "./cache";
 import packageFile from "./package.json";
 
 // API
 import {createApplication, deleteApplication, getApplications, updateApplication} from "./api/applications";
 import {createAgent, deleteAgent, getAgents, updateAgent} from "./api/agents";
+import {deleteJob, getJob, getJobs, parseJobPayload, updateJob, upsertJob} from "./api/jobs";
 
 // Apply migrations
 await migrate();
+
+
+async function handleJobUpdate(req: Request & {params: {id: string}}) {
+    const agent = getAgentFromRequest(req);
+    if (!agent) {
+        return new Response("Unauthorized", {status: 401});
+    }
+
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+        return new Response("Invalid id", {status: 400});
+    }
+
+    const existing = await getJob(id);
+    if (!existing) {
+        return new Response("Job not found", {status: 404});
+    }
+    if (existing.agent_id !== agent.id) {
+        return new Response("Forbidden", {status: 403});
+    }
+
+    const parsed = parseJobPayload(await req.json());
+    if (typeof parsed === "string") {
+        return new Response(parsed, {status: 400});
+    }
+
+    try {
+        const job = await updateJob(id, {...parsed, agent_id: agent.id});
+        if (!job) {
+            return new Response("Job not found", {status: 404});
+        }
+        return Response.json(job, {status: 200});
+    } catch (error) {
+        if (error instanceof Error && error.message === "Application not found") {
+            return new Response("Application not found", {status: 400});
+        }
+        if (error instanceof Error && error.message === "Tag already exists") {
+            return new Response("Tag already exists", {status: 409});
+        }
+        throw error;
+    }
+}
 
 
 // WebServer
@@ -151,6 +194,55 @@ export async function startServer() {
                             }
                             throw error;
                         }
+                    }
+                },
+
+                // Jobs
+                "/v1/jobs": {
+                    GET: async () => {
+                        const jobs = await getJobs();
+                        return Response.json(jobs, {status: 200});
+                    },
+                    POST: async req => {
+                        const agent = getAgentFromRequest(req);
+                        if (!agent) {
+                            return new Response("Unauthorized", {status: 401});
+                        }
+                        const parsed = parseJobPayload(await req.json());
+                        if (typeof parsed === "string") {
+                            return new Response(parsed, {status: 400});
+                        }
+                        try {
+                            const {job, created} = await upsertJob({...parsed, agent_id: agent.id});
+                            return Response.json(job, {status: created ? 201 : 200});
+                        } catch (error) {
+                            if (error instanceof Error && error.message === "Application not found") {
+                                return new Response("Application not found", {status: 400});
+                            }
+                            if (error instanceof Error && error.message === "Forbidden") {
+                                return new Response("Forbidden", {status: 403});
+                            }
+                            throw error;
+                        }
+                    }
+                },
+                "/v1/jobs/:id": {
+                    PUT: async req => {
+                        return handleJobUpdate(req);
+                    },
+                    PATCH: async req => {
+                        return handleJobUpdate(req);
+                    },
+                    DELETE: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        const job = await deleteJob(id);
+                        if (!job) {
+                            return new Response("Job not found", {status: 404});
+                        }
+                        return Response.json(job, {status: 200});
                     }
                 }
             },
