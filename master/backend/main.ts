@@ -4,6 +4,7 @@ import packageFile from "./package.json";
 
 // API
 import {createApplication, deleteApplication, getApplications, updateApplication} from "./api/applications";
+import {createAgent, deleteAgent, getAgents, updateAgent} from "./api/agents";
 
 // Apply migrations
 await migrate();
@@ -69,6 +70,81 @@ export function startServer() {
                         } catch (error) {
                             if (error instanceof Error && error.message === "Application has jobs") {
                                 return new Response("Application has jobs", {status: 409});
+                            }
+                            throw error;
+                        }
+                    }
+                },
+
+                // Agents
+                "/v1/agents": {
+                    GET: async () => {
+                        const agents = await getAgents();
+                        return Response.json(agents, {status: 200});
+                    },
+                    POST: async req => {
+                        const body = await req.json() as {name?: unknown; host?: unknown};
+                        const name = typeof body.name === "string" ? body.name.trim() : "";
+                        const host = typeof body.host === "string" ? body.host.trim() : "";
+                        if (!name) {
+                            return new Response("Invalid name", {status: 400});
+                        }
+                        if (!host) {
+                            return new Response("Invalid host", {status: 400});
+                        }
+                        try {
+                            const agent = await createAgent(name, host);
+                            return Response.json(agent, {status: 201});
+                        } catch (error) {
+                            if (error instanceof Error && error.message === "Host already exists") {
+                                return new Response("Host already exists", {status: 409});
+                            }
+                            throw error;
+                        }
+                    }
+                },
+                "/v1/agents/:id": {
+                    PATCH: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        const body = await req.json() as {name?: unknown; host?: unknown};
+                        const name = typeof body.name === "string" ? body.name.trim() : "";
+                        const host = typeof body.host === "string" ? body.host.trim() : "";
+                        if (!name) {
+                            return new Response("Invalid name", {status: 400});
+                        }
+                        if (!host) {
+                            return new Response("Invalid host", {status: 400});
+                        }
+                        try {
+                            const agent = await updateAgent(id, name, host);
+                            if (!agent) {
+                                return new Response("Agent not found", {status: 404});
+                            }
+                            return Response.json(agent, {status: 200});
+                        } catch (error) {
+                            if (error instanceof Error && error.message === "Host already exists") {
+                                return new Response("Host already exists", {status: 409});
+                            }
+                            throw error;
+                        }
+                    },
+                    DELETE: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        try {
+                            const agent = await deleteAgent(id);
+                            if (!agent) {
+                                return new Response("Agent not found", {status: 404});
+                            }
+                            return Response.json(agent, {status: 200});
+                        } catch (error) {
+                            if (error instanceof Error && error.message === "Agent has jobs") {
+                                return new Response("Agent has jobs", {status: 409});
                             }
                             throw error;
                         }
