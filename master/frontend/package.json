@@ -4,13 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "author": "",
-  "description": "",
+  "description": "CronFather Master instance frontend",
   "scripts": {
     "dev": "bunx --bun vite",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/vue-query": "^5.108.7",
     "vue": "^3.5.46"
   },
   "devDependencies": {

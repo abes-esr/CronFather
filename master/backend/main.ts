@@ -1,12 +1,13 @@
 // Libs
-import {migrate} from "./database/versionManager";
 import {getAgentFromRequest, initCache} from "./cache";
+import {migrate} from "./database/versionManager";
 import packageFile from "./package.json";
 
 // API
 import {createApplication, deleteApplication, getApplication, getApplications, updateApplication} from "./api/applications";
-import {createAgent, deleteAgent, getAgents, updateAgent} from "./api/agents";
 import {deleteJob, getJob, getJobs, parseJobPayload, updateJob, upsertJob} from "./api/jobs";
+import {createAgent, deleteAgent, getAgents, updateAgent} from "./api/agents";
+import {addCorsToRoutes, CORS_HEADERS, withCors} from "./api/cors";
 import {
     assertJobOwnedByAgent,
     createExecution,
@@ -115,7 +116,7 @@ export async function startServer() {
         
         server = Bun.serve({
             port: Bun.env.APP_PORT ?? 3000,
-            routes: {
+            routes: addCorsToRoutes({
                 // General
                 "/status": new Response("Ok"),
                 "/version" : new Response(packageFile.version),
@@ -383,12 +384,15 @@ export async function startServer() {
                         return Response.json(execution, {status: 200});
                     }
                 }
-            },
+            }),
             fetch: req => {
-                return new Response("No route found", {status: 404});
+                if (req.method === "OPTIONS") {
+                    return new Response(null, {status: 204, headers: CORS_HEADERS});
+                }
+                return withCors(new Response("No route found", {status: 404}));
             },
             error: e => {
-                return new Response("Error while processing request : " + e.message, {status: 500});
+                return withCors(new Response("Error while processing request : " + e.message, {status: 500}));
             }
         });
 
