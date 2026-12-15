@@ -1,8 +1,17 @@
 import {apiRequest} from './request'
+import type {JobListItem} from './jobs'
 
 
 export function getAgents() {
   return apiRequest<AgentListItem[]>('/v1/agents')
+}
+
+export function getAgent(id: number) {
+  return apiRequest<AgentListItem>(`/v1/agents/${id}`)
+}
+
+export function getAgentJobs(id: number) {
+  return apiRequest<JobListItem[]>(`/v1/agents/${id}/jobs`)
 }
 
 export function createAgent(name: string, host: string, scope = 'DEV') {

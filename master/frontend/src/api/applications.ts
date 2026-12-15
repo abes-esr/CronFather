@@ -1,9 +1,18 @@
 import {apiRequest} from './request'
 import type {ExecutionWithJob} from './executions'
+import type {JobListItem} from './jobs'
 
 
 export function getApplications() {
   return apiRequest<Application[]>('/v1/applications')
+}
+
+export function getApplication(id: number) {
+  return apiRequest<ApplicationDetails>(`/v1/applications/${id}`)
+}
+
+export function getApplicationJobs(id: number) {
+  return apiRequest<JobListItem[]>(`/v1/applications/${id}/jobs`)
 }
 
 export function createApplication(name: string, color: string | null) {
@@ -35,4 +44,8 @@ export interface Application {
   id: number
   name: string
   color: string | null
+}
+
+export interface ApplicationDetails extends Application {
+  job_count: number
 }

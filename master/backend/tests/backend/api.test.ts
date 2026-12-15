@@ -38,6 +38,76 @@ describe("+ API routes tests", () => {
             });
         });
 
+        describe("GET /v1/applications/:id", () => {
+            test("Returns the seeded application with job_count", async () => {
+                const res = await fetch(`${API_URL}/v1/applications/3`);
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual({
+                    id: 3,
+                    name: "Gamma",
+                    color: null,
+                    job_count: 1,
+                });
+            });
+
+            test("Returns an application with no jobs", async () => {
+                const res = await fetch(`${API_URL}/v1/applications/1`);
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual({
+                    id: 1,
+                    name: "Alpha",
+                    color: "#ff0000",
+                    job_count: 0,
+                });
+            });
+
+            test("Rejects an invalid id", async () => {
+                const res = await fetch(`${API_URL}/v1/applications/abc`);
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid id");
+            });
+
+            test("Rejects a missing application", async () => {
+                const res = await fetch(`${API_URL}/v1/applications/999999`);
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Application not found");
+            });
+        });
+
+        describe("GET /v1/applications/:id/jobs", () => {
+            test("Returns jobs of the application", async () => {
+                const res = await fetch(`${API_URL}/v1/applications/3/jobs`);
+                expect(res.status).toBe(200);
+                const jobs = await res.json() as {tag_name: string; application_id: number}[];
+                expect(jobs).toHaveLength(1);
+                expect(jobs[0]).toMatchObject({
+                    id: 1,
+                    tag_name: "gamma-job",
+                    display_name: "Gamma job",
+                    application_id: 3,
+                    application_name: "Gamma",
+                });
+            });
+
+            test("Returns an empty list when the application has no jobs", async () => {
+                const res = await fetch(`${API_URL}/v1/applications/1/jobs`);
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual([]);
+            });
+
+            test("Rejects an invalid id", async () => {
+                const res = await fetch(`${API_URL}/v1/applications/abc/jobs`);
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid id");
+            });
+
+            test("Rejects a missing application", async () => {
+                const res = await fetch(`${API_URL}/v1/applications/999999/jobs`);
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Application not found");
+            });
+        });
+
         describe("POST /v1/applications", () => {
             test("Creates an application", async () => {
                 const res = await fetch(`${API_URL}/v1/applications`, {
@@ -227,6 +297,68 @@ describe("+ API routes tests", () => {
                 ]);
                 expect(AGENTS.testhash?.id).toBe(1);
                 expect(AGENTS.testhash2?.id).toBe(2);
+            });
+        });
+
+        describe("GET /v1/agents/:id", () => {
+            test("Returns the seeded agent with job_count", async () => {
+                const res = await fetch(`${API_URL}/v1/agents/1`);
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual({
+                    id: 1,
+                    name: "Agent 1",
+                    host: "agent-1.local",
+                    last_update: null,
+                    hash_token: "testhash",
+                    scope: "DEV",
+                    job_count: 1,
+                });
+            });
+
+            test("Rejects an invalid id", async () => {
+                const res = await fetch(`${API_URL}/v1/agents/abc`);
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid id");
+            });
+
+            test("Rejects a missing agent", async () => {
+                const res = await fetch(`${API_URL}/v1/agents/999999`);
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Agent not found");
+            });
+        });
+
+        describe("GET /v1/agents/:id/jobs", () => {
+            test("Returns jobs owned by the agent", async () => {
+                const res = await fetch(`${API_URL}/v1/agents/1/jobs`);
+                expect(res.status).toBe(200);
+                const jobs = await res.json() as {tag_name: string; agent_id: number}[];
+                expect(jobs).toHaveLength(1);
+                expect(jobs[0]).toMatchObject({
+                    id: 1,
+                    tag_name: "gamma-job",
+                    display_name: "Gamma job",
+                    agent_id: 1,
+                    application_name: "Gamma",
+                });
+            });
+
+            test("Returns an empty list when the agent has no jobs", async () => {
+                const res = await fetch(`${API_URL}/v1/agents/2/jobs`);
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual([]);
+            });
+
+            test("Rejects an invalid id", async () => {
+                const res = await fetch(`${API_URL}/v1/agents/abc/jobs`);
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid id");
+            });
+
+            test("Rejects a missing agent", async () => {
+                const res = await fetch(`${API_URL}/v1/agents/999999/jobs`);
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Agent not found");
             });
         });
 

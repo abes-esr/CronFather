@@ -197,8 +197,15 @@ function errorMessage(error: unknown) {
           </tr>
           <tr v-for="row in table.getRowModel().rows" :key="row.id">
             <td v-for="cell in row.getAllCells()" :key="cell.id">
+              <RouterLink
+                v-if="cell.column.id === 'name'"
+                class="agent-link"
+                :to="{name: 'agent', params: {id: String(row.original.id)}}"
+              >
+                {{ row.original.name }}
+              </RouterLink>
               <span
-                v-if="cell.column.id === 'last_update'"
+                v-else-if="cell.column.id === 'last_update'"
                 class="freshness"
               >
                 <span
@@ -294,6 +301,16 @@ select {
   border-radius: 6px;
   background: var(--bg);
   color: var(--text-h);
+}
+
+.agent-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.agent-link:hover {
+  text-decoration: underline;
 }
 
 .freshness {

@@ -4,7 +4,9 @@ import {db} from "@/database/database";
 
 
 // Data
-export async function getJobs(): Promise<JobListItem[]> {
+export async function getJobs(filter?: {agentId?: number; applicationId?: number}): Promise<JobListItem[]> {
+    const agentFilter = filter?.agentId == null ? db`` : db`AND jobs.agent_id = ${filter.agentId}`;
+    const applicationFilter = filter?.applicationId == null ? db`` : db`AND jobs.application_id = ${filter.applicationId}`;
     const rows = await db<Omit<JobListItem, "next_execution">[]>`
         SELECT
             jobs.id,
@@ -26,12 +28,21 @@ export async function getJobs(): Promise<JobListItem[]> {
             ) AS last_execution
         FROM jobs
         LEFT JOIN applications ON applications.id = jobs.application_id
+        WHERE TRUE ${agentFilter} ${applicationFilter}
         ORDER BY jobs.tag_name ASC;
     `;
     return rows.map(job => ({
         ...job,
         next_execution: nextExecutionDate(job.crontab),
     }));
+}
+
+export function getJobsByAgentId(agentId: number): Promise<JobListItem[]> {
+    return getJobs({agentId});
+}
+
+export function getJobsByApplicationId(applicationId: number): Promise<JobListItem[]> {
+    return getJobs({applicationId});
 }
 
 function nextExecutionDate(crontab: string): Date | null {

@@ -287,6 +287,7 @@ function errorMessage(error: unknown) {
                 v-else-if="cell.column.id === 'application_name'"
                 :name="row.original.application_name"
                 :color="row.original.application_color"
+                :to="row.original.application_id ? {name: 'application', params: {id: String(row.original.application_id)}} : undefined"
               />
               <span v-else-if="cell.column.id === 'last_execution'">
                 {{ formatDateTime(row.original.last_execution) }}

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import {computed} from 'vue'
+import type {RouteLocationRaw} from 'vue-router'
 import {getContrastTextColor} from '../utils/color'
 
 const props = defineProps<{
   name?: string | null
   color?: string | null
+  to?: RouteLocationRaw
 }>()
 
 const label = computed(() => props.name || 'Aucune')
@@ -20,7 +22,23 @@ const style = computed(() => {
 </script>
 
 <template>
-  <span class="app-badge" :class="{muted: !color}" :style="style">{{ label }}</span>
+  <RouterLink
+    v-if="to"
+    :to="to"
+    class="app-badge"
+    :class="{muted: !color}"
+    :style="style"
+  >
+    {{ label }}
+  </RouterLink>
+  <span
+    v-else
+    class="app-badge"
+    :class="{muted: !color}"
+    :style="style"
+  >
+    {{ label }}
+  </span>
 </template>
 
 <style scoped>
@@ -34,6 +52,15 @@ const style = computed(() => {
   font-size: 14px;
   line-height: 1.35;
   white-space: nowrap;
+  text-decoration: none;
+}
+
+a.app-badge {
+  cursor: pointer;
+}
+
+a.app-badge:hover {
+  filter: brightness(1.08);
 }
 
 .app-badge.muted {

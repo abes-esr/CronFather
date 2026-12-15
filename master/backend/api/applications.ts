@@ -11,6 +11,21 @@ export async function getApplication(id: number): Promise<Application | null> {
     return application ?? null;
 }
 
+export async function getApplicationDetails(id: number): Promise<ApplicationDetails | null> {
+    const [application] = await db<ApplicationDetails[]>`
+        SELECT
+            applications.id,
+            applications.name,
+            applications.color,
+            COUNT(jobs.id)::int AS job_count
+        FROM applications
+        LEFT JOIN jobs ON jobs.application_id = applications.id
+        WHERE applications.id = ${id}
+        GROUP BY applications.id, applications.name, applications.color;
+    `;
+    return application ?? null;
+}
+
 export async function createApplication(name: string, color: string | null): Promise<Application> {
     const [app] = await db<Application[]>`
         INSERT INTO applications (name, color)
@@ -56,4 +71,8 @@ export interface Application {
     id: number;
     name: string;
     color: string | null;
+};
+
+export interface ApplicationDetails extends Application {
+    job_count: number;
 };

@@ -38,6 +38,33 @@ export async function getAgents(): Promise<AgentListItem[]> {
     return rows.map(row => ({...row, job_count: Number(row.job_count)}));
 }
 
+export async function getAgentDetails(id: number): Promise<AgentListItem | null> {
+    const [row] = await db<AgentListItem[]>`
+        SELECT
+            agents.id,
+            agents.name,
+            agents.host,
+            agents.last_update,
+            agents.hash_token,
+            agents.scope,
+            COUNT(jobs.id)::int AS job_count
+        FROM agents
+        LEFT JOIN jobs ON jobs.agent_id = agents.id
+        WHERE agents.id = ${id}
+        GROUP BY
+            agents.id,
+            agents.name,
+            agents.host,
+            agents.last_update,
+            agents.hash_token,
+            agents.scope;
+    `;
+    if (!row) {
+        return null;
+    }
+    return {...row, job_count: Number(row.job_count)};
+}
+
 export async function createAgent(name: string, host: string, scope: string): Promise<Agent> {
     const hashToken = generateHashToken();
     try {

@@ -5,6 +5,8 @@ import Errors from './views/Errors.vue'
 import Agents from './views/Agents.vue'
 import Jobs from './views/Jobs.vue'
 import Job from './views/Job.vue'
+import Agent from './views/Agent.vue'
+import Application from './views/Application.vue'
 import Settings from './views/Settings.vue'
 import SettingsApplications from './views/settings/Applications.vue'
 import SettingsAgents from './views/settings/Agents.vue'
@@ -25,6 +27,8 @@ export const router = createRouter({
       ],
     },
     {path: '/job/:id', name: 'job', component: Job},
+    {path: '/agent/:id', name: 'agent', component: Agent},
+    {path: '/application/:id', name: 'application', component: Application},
     {
       path: '/settings',
       component: Settings,

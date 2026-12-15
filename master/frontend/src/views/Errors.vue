@@ -231,7 +231,15 @@ function errorMessage(error: unknown) {
                 v-else-if="cell.column.id === 'application_name'"
                 :name="row.original.application_name"
                 :color="row.original.application_color"
+                :to="row.original.application_id ? {name: 'application', params: {id: String(row.original.application_id)}} : undefined"
               />
+              <RouterLink
+                v-else-if="cell.column.id === 'agent_name' && row.original.agent_id && row.original.agent_name"
+                class="job-link"
+                :to="{name: 'agent', params: {id: String(row.original.agent_id)}}"
+              >
+                {{ row.original.agent_name }}
+              </RouterLink>
               <span v-else-if="cell.column.id === 'agent_name'">
                 {{ row.original.agent_name || '—' }}
               </span>

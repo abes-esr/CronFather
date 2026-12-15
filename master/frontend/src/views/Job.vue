@@ -170,6 +170,13 @@ function errorMessage(error: unknown) {
     </header>
     <template v-if="job">
       <section class="info">
+        <RouterLink
+          v-if="job.agent_name"
+          class="agent agent-link"
+          :to="{name: 'agent', params: {id: String(job.agent_id)}}"
+        >
+          {{ job.agent_name }}
+        </RouterLink>
         <p v-if="job.description" class="description">{{ job.description }}</p>
         <div class="fields">
           <div class="row row-main">
@@ -187,11 +194,19 @@ function errorMessage(error: unknown) {
                 <ApplicationBadge
                   :name="job.application_name"
                   :color="job.application_color"
+                  :to="job.application_id ? {name: 'application', params: {id: String(job.application_id)}} : undefined"
                 />
               </div>
               <div class="field">
                 <span class="label">Agent</span>
-                <span>{{ job.agent_name || '—' }}</span>
+                <RouterLink
+                  v-if="job.agent_name"
+                  class="agent-link"
+                  :to="{name: 'agent', params: {id: String(job.agent_id)}}"
+                >
+                  {{ job.agent_name }}
+                </RouterLink>
+                <span v-else>—</span>
               </div>
             </div>
             <div class="group">
@@ -335,7 +350,7 @@ function errorMessage(error: unknown) {
   justify-content: space-between;
   position: relative;
   gap: 16px;
-  padding: 16px 24px 0;
+  padding: 0 24px 0;
   min-height: 72px;
 }
 
@@ -400,9 +415,30 @@ function errorMessage(error: unknown) {
   padding: 0 24px 24px;
 }
 
+.agent,
 .description {
-  margin: 2px 0 16px;
+  margin: 2px 0 0;
   text-align: center;
+}
+
+.agent:last-of-type,
+.description:last-of-type {
+  margin-bottom: 16px;
+}
+
+.agent {
+  color: var(--text);
+  font-size: 16px;
+}
+
+.agent-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.agent-link:hover {
+  text-decoration: underline;
 }
 
 .fields {

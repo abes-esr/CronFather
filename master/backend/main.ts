@@ -4,9 +4,9 @@ import {migrate} from "./database/versionManager";
 import packageFile from "./package.json";
 
 // API
-import {createApplication, deleteApplication, getApplication, getApplications, updateApplication} from "./api/applications";
-import {deleteJob, getJob, getJobDetails, getJobs, parseJobPayload, parseJobSettingsPayload, updateJob, updateJobSettings, upsertJob} from "./api/jobs";
-import {createAgent, deleteAgent, getAgents, updateAgent} from "./api/agents";
+import {createApplication, deleteApplication, getApplication, getApplicationDetails, getApplications, updateApplication} from "./api/applications";
+import {deleteJob, getJob, getJobDetails, getJobs, getJobsByAgentId, getJobsByApplicationId, parseJobPayload, parseJobSettingsPayload, updateJob, updateJobSettings, upsertJob} from "./api/jobs";
+import {createAgent, deleteAgent, getAgentDetails, getAgents, updateAgent} from "./api/agents";
 import {addCorsToRoutes, CORS_HEADERS, withCors} from "./api/cors";
 import {
     assertJobOwnedByAgent,
@@ -164,7 +164,32 @@ export async function startServer() {
                         return Response.json(app, {status: 201});
                     }
                 },
+                "/v1/applications/:id/jobs": {
+                    GET: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        const application = await getApplicationDetails(id);
+                        if (!application) {
+                            return new Response("Application not found", {status: 404});
+                        }
+                        const jobs = await getJobsByApplicationId(id);
+                        return Response.json(jobs, {status: 200});
+                    }
+                },
                 "/v1/applications/:id": {
+                    GET: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        const application = await getApplicationDetails(id);
+                        if (!application) {
+                            return new Response("Application not found", {status: 404});
+                        }
+                        return Response.json(application, {status: 200});
+                    },
                     PATCH: async req => {
                         const id = Number(req.params.id);
                         if (!Number.isInteger(id) || id < 1) {
@@ -247,7 +272,32 @@ export async function startServer() {
                         }
                     }
                 },
+                "/v1/agents/:id/jobs": {
+                    GET: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        const agent = await getAgentDetails(id);
+                        if (!agent) {
+                            return new Response("Agent not found", {status: 404});
+                        }
+                        const jobs = await getJobsByAgentId(id);
+                        return Response.json(jobs, {status: 200});
+                    }
+                },
                 "/v1/agents/:id": {
+                    GET: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        const agent = await getAgentDetails(id);
+                        if (!agent) {
+                            return new Response("Agent not found", {status: 404});
+                        }
+                        return Response.json(agent, {status: 200});
+                    },
                     PATCH: async req => {
                         const id = Number(req.params.id);
                         if (!Number.isInteger(id) || id < 1) {
