@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import {computed, ref, watch} from 'vue'
+import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/vue-query'
 import {getApplications} from '../../api/applications'
-import {getJobs, updateJob, type Job} from '../../api/jobs'
+import {deleteJob, getJobs, updateJob, type Job} from '../../api/jobs'
 import {ApiError} from '../../api/request'
 
 const queryClient = useQueryClient()
@@ -19,6 +19,7 @@ const selectedId = ref<number | null>(null)
 const displayName = ref('')
 const description = ref('')
 const applicationId = ref('')
+const confirmOpen = ref(false)
 
 const selectedJob = computed(() => {
   if (selectedId.value === null) {
@@ -34,9 +35,33 @@ function fillForm(job: Job | null) {
 }
 
 function selectJob(job: Job) {
+  closeConfirm()
   selectedId.value = job.id
   fillForm(job)
 }
+
+function openConfirm() {
+  deleteMutation.reset()
+  confirmOpen.value = true
+}
+
+function closeConfirm() {
+  if (deleteMutation.isPending.value) {
+    return
+  }
+  confirmOpen.value = false
+  deleteMutation.reset()
+}
+
+function onWindowKey(event: KeyboardEvent) {
+  if (event.key !== 'Escape') {
+    return
+  }
+  closeConfirm()
+}
+
+onMounted(() => window.addEventListener('keydown', onWindowKey))
+onUnmounted(() => window.removeEventListener('keydown', onWindowKey))
 
 watch(jobs, list => {
     if (selectedId.value === null || !list) {
@@ -68,10 +93,32 @@ const saveMutation = useMutation({
   },
 })
 
+const deleteMutation = useMutation({
+  mutationFn: async () => {
+    if (selectedId.value === null) {
+      throw new Error('Aucun job sélectionné')
+    }
+    return deleteJob(selectedId.value)
+  },
+  onSuccess: async () => {
+    confirmOpen.value = false
+    selectedId.value = null
+    fillForm(null)
+    await Promise.all([
+      queryClient.invalidateQueries({queryKey: ['jobs']}),
+      queryClient.invalidateQueries({queryKey: ['executions']}),
+      queryClient.invalidateQueries({queryKey: ['agents']}),
+      queryClient.invalidateQueries({queryKey: ['applications']}),
+    ])
+  },
+})
+
+const busy = computed(() => saveMutation.isPending.value || deleteMutation.isPending.value)
+
 const canSave = computed(() => (
   selectedId.value !== null
   && displayName.value.trim().length > 0
-  && !saveMutation.isPending.value
+  && !busy.value
 ))
 
 function errorMessage(error: unknown) {
@@ -132,10 +179,53 @@ function errorMessage(error: unknown) {
       <p v-if="saveMutation.error.value" class="error">
         {{ errorMessage(saveMutation.error.value) }}
       </p>
-      <button type="submit" :disabled="!canSave">Enregistrer</button>
+      <div class="actions">
+        <button type="submit" :disabled="!canSave">Enregistrer</button>
+        <button type="button" class="danger" :disabled="busy" @click="openConfirm">
+          Supprimer
+        </button>
+      </div>
     </form>
     <p v-else class="hint">Sélectionnez un job.</p>
   </div>
+
+  <Teleport to="body">
+    <div
+      v-if="confirmOpen && selectedJob"
+      class="overlay"
+      @click.self="closeConfirm"
+    >
+      <div
+        class="dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-job-title"
+      >
+        <h2 id="delete-job-title">Supprimer le job</h2>
+        <p>
+          Voulez-vous vraiment supprimer
+          « {{ selectedJob.display_name }} »
+          ({{ selectedJob.tag_name }}) ?
+        </p>
+        <p v-if="deleteMutation.error.value" class="error">
+          {{ errorMessage(deleteMutation.error.value) }}
+        </p>
+        <div class="dialog-actions">
+          <button type="button" :disabled="deleteMutation.isPending.value" @click="closeConfirm">
+            Annuler
+          </button>
+          <button
+            type="button"
+            class="danger"
+            :disabled="deleteMutation.isPending.value"
+            @click="deleteMutation.mutate()"
+          >
+            {{ deleteMutation.isPending.value ? 'Suppression…' : 'Supprimer' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -158,7 +248,8 @@ function errorMessage(error: unknown) {
 }
 
 .item,
-.form button[type='submit'] {
+.form .actions button,
+.dialog-actions button {
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -169,9 +260,21 @@ function errorMessage(error: unknown) {
   text-align: left;
 }
 
-.form button[type='submit'] {
+.form .actions button[type='submit'] {
   background: var(--accent-bg);
   border-color: var(--accent-border);
+}
+
+.actions,
+.dialog-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.form .actions button.danger,
+.dialog-actions button.danger {
+  color: #c0392b;
+  border-color: #c0392b;
 }
 
 .item {
@@ -193,9 +296,14 @@ function errorMessage(error: unknown) {
 
 .item.active,
 .item:hover,
-.form button[type='submit']:hover {
+.form .actions button[type='submit']:hover {
   border-color: var(--accent-border);
   background: var(--accent-bg);
+}
+
+.form .actions button.danger:hover:not(:disabled),
+.dialog-actions button.danger:hover:not(:disabled) {
+  background: rgba(192, 57, 43, 0.12);
 }
 
 .form {
@@ -240,5 +348,35 @@ textarea {
 button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(420px, calc(100vw - 48px));
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+
+.dialog h2 {
+  margin: 0;
+}
+
+.dialog-actions {
+  justify-content: flex-end;
 }
 </style>
