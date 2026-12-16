@@ -1,0 +1,27 @@
+services:
+  agent:
+    image: abesesr/cronfather-agent:latest
+    container_name: cronfather-agent
+    restart: unless-stopped
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      CRONFATHER_MASTER_URL: http://cronfather.example.local
+      CRONFATHER_HOST: cron-host-1
+      CRONFATHER_NAME: cron-host-1
+      CRONFATHER_CRONTAB_PATH: /crontab
+      CRONFATHER_CRONTAB_SYNC_INTERVAL_SECS: "3600"
+      DOCKER_HOST: unix:///var/run/docker.sock
+      RUST_LOG: info
+      USER: deploy
+    volumes:
+      # Docker watch (label cronfather.watch=true) + exec into containers.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Host user crontab. Debian/Ubuntu: /var/spool/cron/crontabs/<user>
+      # RHEL/Rocky: /var/spool/cron/<user>
+      - /var/spool/cron/crontabs/deploy:/crontab:ro
+      # System crontab instead:
+      # - /etc/crontab:/crontab:ro
+      # Spool lookup (unset CRONFATHER_CRONTAB_PATH, keep USER in sync):
+      # - /var/spool/cron/crontabs:/var/spool/cron/crontabs:ro
+      # - /var/spool/cron:/var/spool/cron:ro

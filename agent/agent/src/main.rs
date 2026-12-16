@@ -8,7 +8,7 @@ use crontab::{docker_job_tag, load_crontab, parse_crontab, parse_crontab_mixed, 
 use docker::{BollardDocker, DockerSource, WatchedContainer};
 use tracing_subscriber::EnvFilter;
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::from_default_env().add_directive("info".parse().unwrap()))
