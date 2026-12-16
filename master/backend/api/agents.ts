@@ -11,7 +11,6 @@ export async function getAgents(): Promise<AgentListItem[]> {
             agents.name,
             agents.host,
             agents.last_update,
-            agents.scope,
             COUNT(jobs.id)::int AS job_count
         FROM agents
         LEFT JOIN jobs ON jobs.agent_id = agents.id
@@ -19,8 +18,7 @@ export async function getAgents(): Promise<AgentListItem[]> {
             agents.id,
             agents.name,
             agents.host,
-            agents.last_update,
-            agents.scope
+            agents.last_update
         ORDER BY agents.name ASC;
     `;
     return rows.map(row => ({...row, job_count: Number(row.job_count)}));
@@ -33,7 +31,6 @@ export async function getAgentDetails(id: number): Promise<AgentListItem | null>
             agents.name,
             agents.host,
             agents.last_update,
-            agents.scope,
             COUNT(jobs.id)::int AS job_count
         FROM agents
         LEFT JOIN jobs ON jobs.agent_id = agents.id
@@ -42,8 +39,7 @@ export async function getAgentDetails(id: number): Promise<AgentListItem | null>
             agents.id,
             agents.name,
             agents.host,
-            agents.last_update,
-            agents.scope;
+            agents.last_update;
     `;
     if (!row) {
         return null;
@@ -51,11 +47,11 @@ export async function getAgentDetails(id: number): Promise<AgentListItem | null>
     return {...row, job_count: Number(row.job_count)};
 }
 
-export async function createAgent(name: string, host: string, scope: string): Promise<Agent> {
+export async function createAgent(name: string, host: string): Promise<Agent> {
     try {
         const [agent] = await db<Agent[]>`
-            INSERT INTO agents (name, host, scope)
-            VALUES (${name}, ${host}, ${scope})
+            INSERT INTO agents (name, host)
+            VALUES (${name}, ${host})
             RETURNING *;
         `;
         if (!agent) {
@@ -73,14 +69,14 @@ export async function createAgent(name: string, host: string, scope: string): Pr
     }
 }
 
-export async function registerAgent(name: string, host: string, scope: string): Promise<{agent: Agent; created: boolean}> {
+export async function registerAgent(name: string, host: string): Promise<{agent: Agent; created: boolean}> {
     const [existing] = await db<Agent[]>`
         SELECT * FROM agents WHERE host = ${host};
     `;
     if (existing) {
         const [agent] = await db<Agent[]>`
             UPDATE agents
-            SET name = ${name}, scope = ${scope}, last_update = NOW()
+            SET name = ${name}, last_update = NOW()
             WHERE host = ${host}
             RETURNING *;
         `;
@@ -92,8 +88,8 @@ export async function registerAgent(name: string, host: string, scope: string): 
     }
 
     const [agent] = await db<Agent[]>`
-        INSERT INTO agents (name, host, scope, last_update)
-        VALUES (${name}, ${host}, ${scope}, NOW())
+        INSERT INTO agents (name, host, last_update)
+        VALUES (${name}, ${host}, NOW())
         RETURNING *;
     `;
     if (!agent) {
@@ -103,11 +99,11 @@ export async function registerAgent(name: string, host: string, scope: string): 
     return {agent, created: true};
 }
 
-export async function updateAgent(id: number, name: string, host: string, scope: string): Promise<Agent | null> {
+export async function updateAgent(id: number, name: string, host: string): Promise<Agent | null> {
     try {
         const [agent] = await db<Agent[]>`
             UPDATE agents
-            SET name = ${name}, host = ${host}, scope = ${scope}
+            SET name = ${name}, host = ${host}
             WHERE id = ${id}
             RETURNING *;
         `;
@@ -151,7 +147,6 @@ export interface Agent {
     name: string;
     host: string;
     last_update: Date | null;
-    scope: string;
 };
 
 export interface AgentListItem extends Agent {

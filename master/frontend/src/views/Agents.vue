@@ -7,7 +7,6 @@ import {
   createFilteredRowModel,
   createSortedRowModel,
   columnFilteringFeature,
-  filterFn_equals,
   filterFn_greaterThanOrEqualTo,
   filterFn_includesString,
   FlexRender,
@@ -50,11 +49,6 @@ const columns = columnHelper.columns([
     filterFn: filterFn_includesString,
     sortFn: sortFn_alphanumeric,
   }),
-  columnHelper.accessor('scope', {
-    header: 'Scope',
-    filterFn: filterFn_equals,
-    sortFn: sortFn_alphanumeric,
-  }),
   columnHelper.accessor('job_count', {
     header: 'Jobs',
     filterFn: filterFn_greaterThanOrEqualTo,
@@ -73,15 +67,6 @@ const {data: agents, error: loadError, isPending: isLoading} = useQuery({
   queryFn: getAgents,
 })
 const data = computed(() => agents.value ?? emptyAgents)
-const scopes = computed(() => {
-  const values = new Set<string>()
-  for (const agent of data.value) {
-    if (agent.scope) {
-      values.add(agent.scope)
-    }
-  }
-  return [...values].sort((a, b) => a.localeCompare(b, 'fr'))
-})
 
 const table = useTable({
   features,
@@ -157,17 +142,6 @@ function errorMessage(error: unknown) {
                   <option value="green">Récent</option>
                   <option value="orange">En retard</option>
                   <option value="red">Inactif</option>
-                </select>
-                <select
-                  v-else-if="header.column.id === 'scope'"
-                  :value="String(header.column.getFilterValue() ?? '')"
-                  @change="onSelectFilter(header, $event)"
-                  @click.stop
-                >
-                  <option value="">Tous</option>
-                  <option v-for="scope in scopes" :key="scope" :value="scope">
-                    {{ scope }}
-                  </option>
                 </select>
                 <input
                   v-else-if="header.column.id === 'job_count'"

@@ -248,21 +248,17 @@ export async function startServer() {
                         return Response.json(agents, {status: 200});
                     },
                     POST: async req => {
-                        const body = await req.json() as {name?: unknown; host?: unknown; scope?: unknown};
+                        const body = await req.json() as {name?: unknown; host?: unknown};
                         const name = typeof body.name === "string" ? body.name.trim() : "";
                         const host = typeof body.host === "string" ? body.host.trim() : "";
-                        const scope = typeof body.scope === "string" ? body.scope.trim() : "";
                         if (!name) {
                             return new Response("Invalid name", {status: 400});
                         }
                         if (!host) {
                             return new Response("Invalid host", {status: 400});
                         }
-                        if (!scope) {
-                            return new Response("Invalid scope", {status: 400});
-                        }
                         try {
-                            const agent = await createAgent(name, host, scope);
+                            const agent = await createAgent(name, host);
                             return Response.json(agent, {status: 201});
                         } catch (error) {
                             if (error instanceof Error && error.message === "Host already exists") {
@@ -274,20 +270,16 @@ export async function startServer() {
                 },
                 "/v1/agents/register": {
                     POST: async req => {
-                        const body = await req.json() as {name?: unknown; host?: unknown; scope?: unknown};
+                        const body = await req.json() as {name?: unknown; host?: unknown};
                         const name = typeof body.name === "string" ? body.name.trim() : "";
                         const host = typeof body.host === "string" ? body.host.trim() : "";
-                        const scope = typeof body.scope === "string" ? body.scope.trim() : "";
                         if (!name) {
                             return new Response("Invalid name", {status: 400});
                         }
                         if (!host) {
                             return new Response("Invalid host", {status: 400});
                         }
-                        if (!scope) {
-                            return new Response("Invalid scope", {status: 400});
-                        }
-                        const {agent, created} = await registerAgent(name, host, scope);
+                        const {agent, created} = await registerAgent(name, host);
                         return Response.json(agent, {status: created ? 201 : 200});
                     }
                 },
@@ -322,21 +314,17 @@ export async function startServer() {
                         if (!Number.isInteger(id) || id < 1) {
                             return new Response("Invalid id", {status: 400});
                         }
-                        const body = await req.json() as {name?: unknown; host?: unknown; scope?: unknown};
+                        const body = await req.json() as {name?: unknown; host?: unknown};
                         const name = typeof body.name === "string" ? body.name.trim() : "";
                         const host = typeof body.host === "string" ? body.host.trim() : "";
-                        const scope = typeof body.scope === "string" ? body.scope.trim() : "";
                         if (!name) {
                             return new Response("Invalid name", {status: 400});
                         }
                         if (!host) {
                             return new Response("Invalid host", {status: 400});
                         }
-                        if (!scope) {
-                            return new Response("Invalid scope", {status: 400});
-                        }
                         try {
-                            const agent = await updateAgent(id, name, host, scope);
+                            const agent = await updateAgent(id, name, host);
                             if (!agent) {
                                 return new Response("Agent not found", {status: 404});
                             }

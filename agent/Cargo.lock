@@ -195,6 +195,7 @@ dependencies = [
  "bollard",
  "cronfather-client",
  "dotenvy",
+ "futures-util",
  "hostname",
  "thiserror",
  "tokio",

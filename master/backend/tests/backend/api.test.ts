@@ -292,8 +292,8 @@ describe("+ API routes tests", () => {
 
                 const agents = await res.json();
                 expect(agents).toEqual([
-                    {id: 1, name: "Agent 1", host: "agent-1.local", last_update: null, scope: "DEV", job_count: 1},
-                    {id: 2, name: "Agent 2", host: "agent-2.local", last_update: null, scope: "PROD", job_count: 0},
+                    {id: 1, name: "Agent 1", host: "agent-1.local", last_update: null, job_count: 1},
+                    {id: 2, name: "Agent 2", host: "agent-2.local", last_update: null, job_count: 0},
                 ]);
                 expect(AGENTS["agent-1.local"]?.id).toBe(1);
                 expect(AGENTS["agent-2.local"]?.id).toBe(2);
@@ -309,7 +309,6 @@ describe("+ API routes tests", () => {
                     name: "Agent 1",
                     host: "agent-1.local",
                     last_update: null,
-                    scope: "DEV",
                     job_count: 1,
                 });
             });
@@ -366,7 +365,7 @@ describe("+ API routes tests", () => {
                 const res = await fetch(`${API_URL}/v1/agents/register`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "  Registered  ", host: "  agent-register.local  ", scope: "  DEV  "}),
+                    body: JSON.stringify({name: "  Registered  ", host: "  agent-register.local  "}),
                 });
                 expect(res.status).toBe(201);
 
@@ -375,14 +374,12 @@ describe("+ API routes tests", () => {
                     name: string;
                     host: string;
                     last_update: string | null;
-                    scope: string;
                 };
                 expect(agent).toEqual({
                     id: expect.any(Number),
                     name: "Registered",
                     host: "agent-register.local",
                     last_update: expect.any(String),
-                    scope: "DEV",
                 });
                 expect(AGENTS["agent-register.local"]?.name).toBe("Registered");
             });
@@ -391,22 +388,21 @@ describe("+ API routes tests", () => {
                 const res = await fetch(`${API_URL}/v1/agents/register`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Registered again", host: "agent-register.local", scope: "PROD"}),
+                    body: JSON.stringify({name: "Registered again", host: "agent-register.local"}),
                 });
                 expect(res.status).toBe(200);
 
-                const agent = await res.json() as {name: string; scope: string; last_update: string | null};
+                const agent = await res.json() as {name: string; last_update: string | null};
                 expect(agent.name).toBe("Registered again");
-                expect(agent.scope).toBe("PROD");
                 expect(agent.last_update).toEqual(expect.any(String));
-                expect(AGENTS["agent-register.local"]?.scope).toBe("PROD");
+                expect(AGENTS["agent-register.local"]?.name).toBe("Registered again");
             });
 
             test("Rejects an empty host", async () => {
                 const res = await fetch(`${API_URL}/v1/agents/register`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Nope", host: "  ", scope: "DEV"}),
+                    body: JSON.stringify({name: "Nope", host: "  "}),
                 });
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid host");
@@ -418,7 +414,7 @@ describe("+ API routes tests", () => {
                 const res = await fetch(`${API_URL}/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "  Agent 3  ", host: "  agent-3.local  ", scope: "  DEV  "}),
+                    body: JSON.stringify({name: "  Agent 3  ", host: "  agent-3.local  "}),
                 });
                 expect(res.status).toBe(201);
 
@@ -427,14 +423,12 @@ describe("+ API routes tests", () => {
                     name: string;
                     host: string;
                     last_update: string | null;
-                    scope: string;
                 };
                 expect(agent).toEqual({
                     id: expect.any(Number),
                     name: "Agent 3",
                     host: "agent-3.local",
                     last_update: null,
-                    scope: "DEV",
                 });
 
                 const list = await fetch(`${API_URL}/v1/agents`);
@@ -447,7 +441,7 @@ describe("+ API routes tests", () => {
                 const res = await fetch(`${API_URL}/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "   ", host: "agent-empty.local", scope: "DEV"}),
+                    body: JSON.stringify({name: "   ", host: "agent-empty.local"}),
                 });
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid name");
@@ -457,27 +451,17 @@ describe("+ API routes tests", () => {
                 const res = await fetch(`${API_URL}/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Agent Empty Host", host: "  ", scope: "DEV"}),
+                    body: JSON.stringify({name: "Agent Empty Host", host: "  "}),
                 });
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid host");
-            });
-
-            test("Rejects an empty scope", async () => {
-                const res = await fetch(`${API_URL}/v1/agents`, {
-                    method: "POST",
-                    headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Agent Empty Scope", host: "agent-empty-scope.local", scope: "  "}),
-                });
-                expect(res.status).toBe(400);
-                expect(await res.text()).toBe("Invalid scope");
             });
 
             test("Rejects a duplicate host", async () => {
                 const res = await fetch(`${API_URL}/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Clone", host: "agent-1.local", scope: "DEV"}),
+                    body: JSON.stringify({name: "Clone", host: "agent-1.local"}),
                 });
                 expect(res.status).toBe(409);
                 expect(await res.text()).toBe("Host already exists");
@@ -489,7 +473,7 @@ describe("+ API routes tests", () => {
                 const res = await fetch(`${API_URL}/v1/agents/2`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Agent 2 Updated", host: "agent-2-updated.local", scope: "PROD"}),
+                    body: JSON.stringify({name: "Agent 2 Updated", host: "agent-2-updated.local"}),
                 });
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual({
@@ -497,18 +481,16 @@ describe("+ API routes tests", () => {
                     name: "Agent 2 Updated",
                     host: "agent-2-updated.local",
                     last_update: null,
-                    scope: "PROD",
                 });
                 expect(AGENTS["agent-2.local"]).toBeUndefined();
                 expect(AGENTS["agent-2-updated.local"]?.name).toBe("Agent 2 Updated");
-                expect(AGENTS["agent-2-updated.local"]?.scope).toBe("PROD");
             });
 
             test("Rejects an invalid id", async () => {
                 const res = await fetch(`${API_URL}/v1/agents/abc`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Nope", host: "nope.local", scope: "DEV"}),
+                    body: JSON.stringify({name: "Nope", host: "nope.local"}),
                 });
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid id");
@@ -518,7 +500,7 @@ describe("+ API routes tests", () => {
                 const res = await fetch(`${API_URL}/v1/agents/999999`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Nope", host: "nope.local", scope: "DEV"}),
+                    body: JSON.stringify({name: "Nope", host: "nope.local"}),
                 });
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Agent not found");
@@ -528,7 +510,7 @@ describe("+ API routes tests", () => {
                 const res = await fetch(`${API_URL}/v1/agents/2`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Agent 2", host: "agent-1.local", scope: "DEV"}),
+                    body: JSON.stringify({name: "Agent 2", host: "agent-1.local"}),
                 });
                 expect(res.status).toBe(409);
                 expect(await res.text()).toBe("Host already exists");
@@ -767,7 +749,7 @@ describe("+ API routes tests", () => {
                 const created = await fetch(`${API_URL}/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Job Upsert Intruder", host: "upsert-intruder.local", scope: "DEV"}),
+                    body: JSON.stringify({name: "Job Upsert Intruder", host: "upsert-intruder.local"}),
                 });
                 await created.json();
                 const res = await fetch(`${API_URL}/v1/jobs`, {
@@ -982,7 +964,7 @@ describe("+ API routes tests", () => {
                 const created = await fetch(`${API_URL}/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Job Intruder", host: "intruder.local", scope: "DEV"}),
+                    body: JSON.stringify({name: "Job Intruder", host: "intruder.local"}),
                 });
                 await created.json();
                 const res = await fetch(`${API_URL}/v1/jobs/1`, {
@@ -1368,7 +1350,7 @@ describe("+ API routes tests", () => {
                 const created = await fetch(`${API_URL}/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Exec Intruder", host: "exec-intruder.local", scope: "DEV"}),
+                    body: JSON.stringify({name: "Exec Intruder", host: "exec-intruder.local"}),
                 });
                 await created.json();
                 const jobRes = await fetch(`${API_URL}/v1/jobs`, {
@@ -1529,7 +1511,7 @@ describe("+ API routes tests", () => {
                 const created = await fetch(`${API_URL}/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({name: "Exec Update Intruder", host: "exec-update-intruder.local", scope: "DEV"}),
+                    body: JSON.stringify({name: "Exec Update Intruder", host: "exec-update-intruder.local"}),
                 });
                 await created.json();
                 const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {

@@ -19,7 +19,6 @@ pub struct Config {
     pub master_url: String,
     pub host: String,
     pub name: String,
-    pub scope: String,
     pub crontab_path: Option<PathBuf>,
     pub crontab_sync_interval: Duration,
 }
@@ -30,7 +29,6 @@ impl Config {
         let master_url = required("CRONFATHER_MASTER_URL")?;
         let host = optional("CRONFATHER_HOST").map_or_else(machine_host, Ok)?;
         let name = optional("CRONFATHER_NAME").unwrap_or_else(|| host.clone());
-        let scope = required("CRONFATHER_SCOPE")?;
         let crontab_path = optional("CRONFATHER_CRONTAB_PATH").map(PathBuf::from);
         let crontab_sync_interval = Duration::from_secs(parse_interval_secs(
             optional("CRONFATHER_CRONTAB_SYNC_INTERVAL_SECS").as_deref(),
@@ -40,7 +38,6 @@ impl Config {
             master_url,
             host,
             name,
-            scope,
             crontab_path,
             crontab_sync_interval,
         })

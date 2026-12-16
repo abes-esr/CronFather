@@ -97,6 +97,19 @@ pub fn parse_crontab(source: &str, system: bool) -> Vec<CronJob> {
         .collect()
 }
 
+pub fn parse_crontab_mixed(source: &str) -> Vec<CronJob> {
+    source.lines().filter_map(parse_line_mixed).collect()
+}
+
+pub fn docker_job_tag(image: &str, container_name: &str) -> String {
+    let image = image.trim();
+    if image.is_empty() {
+        container_name.to_string()
+    } else {
+        image.to_string()
+    }
+}
+
 fn parse_line(line: &str, system: bool) -> Option<CronJob> {
     let line = line.trim();
     if is_commented_or_blank(line) {
@@ -137,6 +150,38 @@ fn parse_line(line: &str, system: bool) -> Option<CronJob> {
         logfile,
         errorfile,
     })
+}
+
+fn parse_line_mixed(line: &str) -> Option<CronJob> {
+    let as_user = parse_line(line, false);
+    let as_system = parse_line(line, true);
+    match (as_user, as_system) {
+        (Some(_user), Some(system))
+            if is_cron_user(system.user.as_deref()) && looks_like_command(&system.command) =>
+        {
+            Some(system)
+        }
+        (Some(user), _) => Some(user),
+        (None, Some(system)) => Some(system),
+        (None, None) => None,
+    }
+}
+
+fn is_cron_user(user: Option<&str>) -> bool {
+    let Some(user) = user else {
+        return false;
+    };
+    let mut chars = user.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        && !user.contains('/')
+}
+
+fn looks_like_command(command: &str) -> bool {
+    command.starts_with('/') || command.starts_with('.') || command.starts_with('$')
 }
 
 impl CronJob {
@@ -202,13 +247,17 @@ fn extract_redirects(tokens: &[&str]) -> (String, Option<String>, Option<String>
     while index < tokens.len() {
         let token = tokens[index];
         if let Some(path) = redirect_path(token, "2>>") {
-            errorfile = Some(owned_or_next(path, tokens, &mut index));
+            errorfile = keep_redirect(&owned_or_next(path, tokens, &mut index));
         } else if let Some(path) = redirect_path(token, "2>") {
-            errorfile = Some(owned_or_next(path, tokens, &mut index));
+            errorfile = keep_redirect(&owned_or_next(path, tokens, &mut index));
+        } else if let Some(path) = redirect_path(token, "1>>") {
+            logfile = keep_redirect(&owned_or_next(path, tokens, &mut index));
+        } else if let Some(path) = redirect_path(token, "1>") {
+            logfile = keep_redirect(&owned_or_next(path, tokens, &mut index));
         } else if let Some(path) = redirect_path(token, ">>") {
-            logfile = Some(owned_or_next(path, tokens, &mut index));
+            logfile = keep_redirect(&owned_or_next(path, tokens, &mut index));
         } else if let Some(path) = redirect_path(token, ">") {
-            logfile = Some(owned_or_next(path, tokens, &mut index));
+            logfile = keep_redirect(&owned_or_next(path, tokens, &mut index));
         } else {
             command.push(token.to_string());
         }
@@ -220,6 +269,15 @@ fn extract_redirects(tokens: &[&str]) -> (String, Option<String>, Option<String>
 
 fn redirect_path<'a>(token: &'a str, prefix: &str) -> Option<&'a str> {
     token.strip_prefix(prefix)
+}
+
+fn keep_redirect(path: &str) -> Option<String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() || trimmed.starts_with("/proc/") {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
 }
 
 fn owned_or_next(path: &str, tokens: &[&str], index: &mut usize) -> String {
@@ -335,5 +393,34 @@ mod tests {
         assert_eq!(jobs[0].display_name(), "/usr/local/bin/backup");
         let other = parse_crontab("30 2 * * * /usr/local/bin/backup --full", false);
         assert_eq!(jobs[0].tag_name(), other[0].tag_name());
+    }
+
+    #[test]
+    fn mixed_parse_keeps_five_field_cronie_lines() {
+        let source = "\
+* * * * * /scripts/theses-batch-indexation.sh 1>/proc/1/fd/1 2>/proc/1/fd/2
+* * * * * /scripts/theses-batch-suppression.sh 1>/proc/1/fd/1 2>/proc/1/fd/2
+";
+        let jobs = parse_crontab_mixed(source);
+        assert_eq!(jobs.len(), 2);
+        assert_eq!(jobs[0].schedule, "* * * * *");
+        assert_eq!(jobs[0].user, None);
+        assert_eq!(jobs[0].command, "/scripts/theses-batch-indexation.sh");
+        assert_eq!(jobs[0].logfile, None);
+        assert_eq!(jobs[0].errorfile, None);
+        assert_eq!(
+            docker_job_tag("abesesr/theses:main-batch-indexation", "theses-batch-indexation"),
+            "abesesr/theses:main-batch-indexation"
+        );
+        assert_eq!(docker_job_tag("", "cronfather-mock"), "cronfather-mock");
+    }
+
+    #[test]
+    fn mixed_parse_reads_system_cron_d_user_field() {
+        let jobs = parse_crontab_mixed("30 3 * * * root /scripts/job.sh >> /var/log/out.log");
+        assert_eq!(jobs[0].schedule, "30 3 * * *");
+        assert_eq!(jobs[0].user.as_deref(), Some("root"));
+        assert_eq!(jobs[0].command, "/scripts/job.sh");
+        assert_eq!(jobs[0].logfile.as_deref(), Some("/var/log/out.log"));
     }
 }

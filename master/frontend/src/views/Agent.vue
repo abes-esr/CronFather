@@ -162,10 +162,6 @@ function errorMessage(error: unknown) {
           <div class="row row-main">
             <div class="group">
               <div class="field">
-                <span class="label">Scope</span>
-                <span>{{ agent.scope }}</span>
-              </div>
-              <div class="field">
                 <span class="label">Jobs</span>
                 <span>{{ agent.job_count }}</span>
               </div>

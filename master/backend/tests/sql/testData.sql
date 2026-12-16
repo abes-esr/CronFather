@@ -3,9 +3,9 @@ INSERT INTO applications (id, name, color) VALUES
 (2, 'Beta', '#00ff00'),
 (3, 'Gamma', NULL);
 
-INSERT INTO agents (id, name, host, scope) VALUES
-(1, 'Agent 1', 'agent-1.local', 'DEV'),
-(2, 'Agent 2', 'agent-2.local', 'PROD');
+INSERT INTO agents (id, name, host) VALUES
+(1, 'Agent 1', 'agent-1.local'),
+(2, 'Agent 2', 'agent-2.local');
 
 INSERT INTO jobs (id, tag_name, display_name, crontab, application_id, agent_id, supervision_file) VALUES
 (1, 'gamma-job', 'Gamma job', '* * * * *', 3, 1, '/tmp/gamma.sup');

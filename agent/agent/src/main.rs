@@ -4,8 +4,8 @@ mod docker;
 
 use config::Config;
 use cronfather_client::{Client, RegisterJob};
-use crontab::{load_crontab, parse_crontab, CronJob};
-use docker::{BollardDocker, DockerSource};
+use crontab::{docker_job_tag, load_crontab, parse_crontab, parse_crontab_mixed, CronJob};
+use docker::{BollardDocker, DockerSource, WatchedContainer};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -37,8 +37,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 async fn sync_once(config: &Config, client: &Client) -> Result<(), Box<dyn std::error::Error>> {
-    let agent = client.register(&config.name, &config.scope).await?;
-    tracing::info!(id = agent.id, host = %agent.host, scope = %agent.scope, "registered with master");
+    let agent = client.register(&config.name).await?;
+    tracing::info!(id = agent.id, host = %agent.host, "registered with master");
 
     match load_crontab(config.crontab_path.as_deref()).await {
         Ok(loaded) => {
@@ -49,7 +49,7 @@ async fn sync_once(config: &Config, client: &Client) -> Result<(), Box<dyn std::
                 "parsed crontab"
             );
             for job in &jobs {
-                register_cron_job(client, job).await;
+                register_cron_job(client, job, None).await;
             }
         }
         Err(error) => {
@@ -62,12 +62,7 @@ async fn sync_once(config: &Config, client: &Client) -> Result<(), Box<dyn std::
             Ok(containers) => {
                 tracing::info!(count = containers.len(), "watched docker containers");
                 for container in &containers {
-                    tracing::info!(
-                        id = %container.id,
-                        name = %container.name,
-                        state = %container.state,
-                        "container"
-                    );
+                    sync_container_crontab(client, &docker, container).await;
                 }
             }
             Err(error) => tracing::warn!(%error, "could not list docker containers"),
@@ -78,14 +73,53 @@ async fn sync_once(config: &Config, client: &Client) -> Result<(), Box<dyn std::
     Ok(())
 }
 
-async fn register_cron_job(client: &Client, job: &CronJob) {
+async fn sync_container_crontab(
+    client: &Client,
+    docker: &BollardDocker,
+    container: &WatchedContainer,
+) {
+    tracing::info!(
+        id = %container.id,
+        name = %container.name,
+        image = %container.image,
+        state = %container.state,
+        "container"
+    );
+    match docker.container_crontab(container).await {
+        Ok(source) => {
+            let jobs = parse_crontab_mixed(&source);
+            tracing::info!(
+                name = %container.name,
+                count = jobs.len(),
+                "parsed container crontab"
+            );
+            let tag = docker_job_tag(&container.image, &container.name);
+            for job in &jobs {
+                register_cron_job(client, job, Some(&tag)).await;
+            }
+        }
+        Err(error) => tracing::warn!(
+            name = %container.name,
+            %error,
+            "could not read container crontab"
+        ),
+    }
+}
+
+async fn register_cron_job(client: &Client, job: &CronJob, docker_tag: Option<&str>) {
+    let tag_name = docker_tag
+        .map(str::to_string)
+        .unwrap_or_else(|| job.tag_name());
+    let display_name = docker_tag
+        .map(str::to_string)
+        .unwrap_or_else(|| job.display_name());
     let payload = RegisterJob {
-        tag_name: job.tag_name(),
+        tag_name,
         crontab: job.schedule.clone(),
         logfile: job.logfile.clone(),
         errorfile: job.errorfile.clone(),
         description: Some(job.command.clone()),
-        display_name: Some(job.display_name()),
+        display_name: Some(display_name),
         supervision_file: None,
     };
     match client.register_job(&payload).await {

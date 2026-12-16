@@ -13,7 +13,6 @@ const {data: agents, error: loadError, isPending: isLoading} = useQuery({
 const selectedId = ref<number | 'new' | null>(null)
 const name = ref('')
 const host = ref('')
-const scope = ref('')
 
 const selectedAgent = computed(() => {
   if (typeof selectedId.value !== 'number') {
@@ -25,7 +24,6 @@ const selectedAgent = computed(() => {
 function fillForm(agent: Agent | null) {
   name.value = agent?.name ?? ''
   host.value = agent?.host ?? ''
-  scope.value = agent?.scope ?? ''
 }
 
 function startCreate() {
@@ -52,11 +50,10 @@ const saveMutation = useMutation({
   mutationFn: async () => {
     const trimmedName = name.value.trim()
     const trimmedHost = host.value.trim()
-    const trimmedScope = scope.value.trim()
     if (typeof selectedId.value === 'number') {
-      return updateAgent(selectedId.value, trimmedName, trimmedHost, trimmedScope)
+      return updateAgent(selectedId.value, trimmedName, trimmedHost)
     }
-    return createAgent(trimmedName, trimmedHost, trimmedScope)
+    return createAgent(trimmedName, trimmedHost)
   },
   onSuccess: async agent => {
     await queryClient.invalidateQueries({queryKey: ['agents']})
@@ -68,7 +65,6 @@ const saveMutation = useMutation({
 const canSave = computed(() => (
   name.value.trim().length > 0
   && host.value.trim().length > 0
-  && scope.value.trim().length > 0
   && !saveMutation.isPending.value
 ))
 
@@ -100,7 +96,7 @@ function errorMessage(error: unknown) {
         @click="selectAgent(agent)"
       >
         <span class="item-name">{{ agent.name }}</span>
-        <span class="item-meta">{{ agent.host }} · {{ agent.scope }}</span>
+        <span class="item-meta">{{ agent.host }}</span>
       </button>
     </aside>
 
@@ -113,10 +109,6 @@ function errorMessage(error: unknown) {
       <label>
         Host
         <input v-model="host" type="text" name="host" required/>
-      </label>
-      <label>
-        Scope
-        <input v-model="scope" type="text" name="scope" required/>
       </label>
       <p v-if="saveMutation.error.value" class="error">
         {{ errorMessage(saveMutation.error.value) }}

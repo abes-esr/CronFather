@@ -31,14 +31,13 @@ impl Client {
         &self.host
     }
 
-    pub async fn register(&self, name: &str, scope: &str) -> Result<Agent, Error> {
+    pub async fn register(&self, name: &str) -> Result<Agent, Error> {
         self.send(
             reqwest::Method::POST,
             "/v1/agents/register",
             Some(&RegisterRequest {
                 name,
                 host: &self.host,
-                scope,
             }),
         )
         .await
@@ -114,7 +113,6 @@ impl Client {
 struct RegisterRequest<'a> {
     name: &'a str,
     host: &'a str,
-    scope: &'a str,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -123,7 +121,6 @@ pub struct Agent {
     pub name: String,
     pub host: String,
     pub last_update: Option<String>,
-    pub scope: String,
 }
 
 #[derive(Debug, Clone, Serialize)]

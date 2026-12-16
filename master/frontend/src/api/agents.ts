@@ -14,17 +14,17 @@ export function getAgentJobs(id: number) {
   return apiRequest<JobListItem[]>(`/v1/agents/${id}/jobs`)
 }
 
-export function createAgent(name: string, host: string, scope = 'DEV') {
+export function createAgent(name: string, host: string) {
   return apiRequest<Agent>('/v1/agents', {
     method: 'POST',
-    body: JSON.stringify({name, host, scope}),
+    body: JSON.stringify({name, host}),
   })
 }
 
-export function updateAgent(id: number, name: string, host: string, scope: string) {
+export function updateAgent(id: number, name: string, host: string) {
   return apiRequest<Agent>(`/v1/agents/${id}`, {
     method: 'PATCH',
-    body: JSON.stringify({name, host, scope}),
+    body: JSON.stringify({name, host}),
   })
 }
 
@@ -40,7 +40,6 @@ export interface Agent {
   name: string
   host: string
   last_update: string | null
-  scope: string
 }
 
 export interface AgentListItem extends Agent {
