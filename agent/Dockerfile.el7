@@ -1,0 +1,31 @@
+# Build a glibc 2.17 binary for EL7 hosts (pivoine-prod: CentOS 7.9 x86_64).
+#
+#   docker build -f Dockerfile.el7 -o dist/el7 .
+#
+# Writes dist/el7/cronfather-agent. Copy that file onto the server.
+
+FROM centos:7 AS build
+
+ARG RUST_VERSION=1.97.1
+
+RUN sed -i /etc/yum.repos.d/*.repo \
+        -e 's!^mirrorlist!#mirrorlist!' \
+        -e 's!^#baseurl=http://mirror.centos.org/!baseurl=https://vault.centos.org/!' \
+ && yum install -y gcc gcc-c++ make curl ca-certificates binutils \
+ && yum clean all
+
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+    | sh -s -- -y --default-toolchain "${RUST_VERSION}" --profile minimal
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY client ./client
+COPY agent ./agent
+
+RUN cargo build --release -p cronfather-agent \
+ && strip target/release/cronfather-agent \
+ && mv target/release/cronfather-agent /cronfather-agent
+
+FROM scratch AS export
+COPY --from=build /cronfather-agent /cronfather-agent
