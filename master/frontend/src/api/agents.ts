@@ -40,7 +40,6 @@ export interface Agent {
   name: string
   host: string
   last_update: string | null
-  hash_token: string
   scope: string
 }
 

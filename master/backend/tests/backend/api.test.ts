@@ -292,11 +292,11 @@ describe("+ API routes tests", () => {
 
                 const agents = await res.json();
                 expect(agents).toEqual([
-                    {id: 1, name: "Agent 1", host: "agent-1.local", last_update: null, hash_token: "testhash", scope: "DEV", job_count: 1},
-                    {id: 2, name: "Agent 2", host: "agent-2.local", last_update: null, hash_token: "testhash2", scope: "PROD", job_count: 0},
+                    {id: 1, name: "Agent 1", host: "agent-1.local", last_update: null, scope: "DEV", job_count: 1},
+                    {id: 2, name: "Agent 2", host: "agent-2.local", last_update: null, scope: "PROD", job_count: 0},
                 ]);
-                expect(AGENTS.testhash?.id).toBe(1);
-                expect(AGENTS.testhash2?.id).toBe(2);
+                expect(AGENTS["agent-1.local"]?.id).toBe(1);
+                expect(AGENTS["agent-2.local"]?.id).toBe(2);
             });
         });
 
@@ -309,7 +309,6 @@ describe("+ API routes tests", () => {
                     name: "Agent 1",
                     host: "agent-1.local",
                     last_update: null,
-                    hash_token: "testhash",
                     scope: "DEV",
                     job_count: 1,
                 });
@@ -362,8 +361,60 @@ describe("+ API routes tests", () => {
             });
         });
 
+        describe("POST /v1/agents/register", () => {
+            test("Creates an agent and sets last_update", async () => {
+                const res = await fetch(`${API_URL}/v1/agents/register`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({name: "  Registered  ", host: "  agent-register.local  ", scope: "  DEV  "}),
+                });
+                expect(res.status).toBe(201);
+
+                const agent = await res.json() as {
+                    id: number;
+                    name: string;
+                    host: string;
+                    last_update: string | null;
+                    scope: string;
+                };
+                expect(agent).toEqual({
+                    id: expect.any(Number),
+                    name: "Registered",
+                    host: "agent-register.local",
+                    last_update: expect.any(String),
+                    scope: "DEV",
+                });
+                expect(AGENTS["agent-register.local"]?.name).toBe("Registered");
+            });
+
+            test("Updates an existing agent by host", async () => {
+                const res = await fetch(`${API_URL}/v1/agents/register`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({name: "Registered again", host: "agent-register.local", scope: "PROD"}),
+                });
+                expect(res.status).toBe(200);
+
+                const agent = await res.json() as {name: string; scope: string; last_update: string | null};
+                expect(agent.name).toBe("Registered again");
+                expect(agent.scope).toBe("PROD");
+                expect(agent.last_update).toEqual(expect.any(String));
+                expect(AGENTS["agent-register.local"]?.scope).toBe("PROD");
+            });
+
+            test("Rejects an empty host", async () => {
+                const res = await fetch(`${API_URL}/v1/agents/register`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({name: "Nope", host: "  ", scope: "DEV"}),
+                });
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid host");
+            });
+        });
+
         describe("POST /v1/agents", () => {
-            test("Creates an agent with a generated hash_token", async () => {
+            test("Creates an agent", async () => {
                 const res = await fetch(`${API_URL}/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
@@ -376,7 +427,6 @@ describe("+ API routes tests", () => {
                     name: string;
                     host: string;
                     last_update: string | null;
-                    hash_token: string;
                     scope: string;
                 };
                 expect(agent).toEqual({
@@ -384,17 +434,13 @@ describe("+ API routes tests", () => {
                     name: "Agent 3",
                     host: "agent-3.local",
                     last_update: null,
-                    hash_token: expect.stringMatching(/^[0-9a-f]{64}$/),
                     scope: "DEV",
                 });
-                expect(agent.hash_token).not.toMatch(
-                    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-                );
 
                 const list = await fetch(`${API_URL}/v1/agents`);
                 const agents = await list.json() as {name: string}[];
                 expect(agents.map(item => item.name)).toContain("Agent 3");
-                expect(AGENTS[agent.hash_token]?.name).toBe("Agent 3");
+                expect(AGENTS["agent-3.local"]?.name).toBe("Agent 3");
             });
 
             test("Rejects an empty name", async () => {
@@ -439,12 +485,7 @@ describe("+ API routes tests", () => {
         });
 
         describe("PATCH /v1/agents/:id", () => {
-            test("Updates an agent without changing hash_token", async () => {
-                const before = await fetch(`${API_URL}/v1/agents`);
-                const agents = await before.json() as {id: number; hash_token: string}[];
-                const original = agents.find(item => item.id === 2);
-                expect(original).toBeDefined();
-
+            test("Updates an agent", async () => {
                 const res = await fetch(`${API_URL}/v1/agents/2`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
@@ -456,12 +497,11 @@ describe("+ API routes tests", () => {
                     name: "Agent 2 Updated",
                     host: "agent-2-updated.local",
                     last_update: null,
-                    hash_token: original!.hash_token,
                     scope: "PROD",
                 });
-                expect(AGENTS[original!.hash_token]?.name).toBe("Agent 2 Updated");
-                expect(AGENTS[original!.hash_token]?.host).toBe("agent-2-updated.local");
-                expect(AGENTS[original!.hash_token]?.scope).toBe("PROD");
+                expect(AGENTS["agent-2.local"]).toBeUndefined();
+                expect(AGENTS["agent-2-updated.local"]?.name).toBe("Agent 2 Updated");
+                expect(AGENTS["agent-2-updated.local"]?.scope).toBe("PROD");
             });
 
             test("Rejects an invalid id", async () => {
@@ -500,7 +540,7 @@ describe("+ API routes tests", () => {
                 const res = await fetch(`${API_URL}/v1/agents/1`, {method: "DELETE"});
                 expect(res.status).toBe(409);
                 expect(await res.text()).toBe("Agent has jobs");
-                expect(AGENTS.testhash?.id).toBe(1);
+                expect(AGENTS["agent-1.local"]?.id).toBe(1);
             });
 
             test("Deletes an agent without jobs", async () => {
@@ -514,7 +554,7 @@ describe("+ API routes tests", () => {
                 const list = await fetch(`${API_URL}/v1/agents`);
                 const agents = await list.json() as {id: number}[];
                 expect(agents.map(item => item.id)).not.toContain(2);
-                expect(AGENTS.testhash2).toBeUndefined();
+                expect(AGENTS["agent-2-updated.local"]).toBeUndefined();
             });
 
             test("Rejects an invalid id", async () => {
@@ -535,7 +575,7 @@ describe("+ API routes tests", () => {
     describe("/v1/jobs", () => {
         const ownerHeaders = {
             "Content-Type": "application/json",
-            Authorization: "Bearer testhash",
+            "X-Agent-Host": "agent-1.local",
         };
         const jobBody = {
             tag_name: "alpha-job",
@@ -648,7 +688,7 @@ describe("+ API routes tests", () => {
         });
 
         describe("POST /v1/jobs", () => {
-            test("Rejects a missing token", async () => {
+            test("Rejects a missing host", async () => {
                 const res = await fetch(`${API_URL}/v1/jobs`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
@@ -658,12 +698,12 @@ describe("+ API routes tests", () => {
                 expect(await res.text()).toBe("Unauthorized");
             });
 
-            test("Rejects an unknown token", async () => {
+            test("Rejects an unknown host", async () => {
                 const res = await fetch(`${API_URL}/v1/jobs`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
-                        Authorization: "Bearer unknown-token",
+                        "X-Agent-Host": "unknown.local",
                     },
                     body: JSON.stringify(jobBody),
                 });
@@ -729,12 +769,12 @@ describe("+ API routes tests", () => {
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Job Upsert Intruder", host: "upsert-intruder.local", scope: "DEV"}),
                 });
-                const intruder = await created.json() as {hash_token: string};
+                await created.json();
                 const res = await fetch(`${API_URL}/v1/jobs`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
-                        Authorization: `Bearer ${intruder.hash_token}`,
+                        "X-Agent-Host": "upsert-intruder.local",
                     },
                     body: JSON.stringify({
                         tag_name: "gamma-job",
@@ -766,6 +806,148 @@ describe("+ API routes tests", () => {
                 });
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Application not found");
+            });
+        });
+
+        describe("POST /v1/jobs/register", () => {
+            const registerBody = {
+                tag_name: "crontab-sync-job",
+                crontab: "0 2 * * *",
+                logfile: "/var/log/sync.log",
+                errorfile: "/var/log/sync.err",
+                description: "docker run --name crontab-sync-job image",
+                display_name: "crontab-sync-job",
+            };
+
+            test("Rejects a missing host", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify(registerBody),
+                });
+                expect(res.status).toBe(401);
+                expect(await res.text()).toBe("Unauthorized");
+            });
+
+            test("Rejects an unknown host", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Agent-Host": "unknown.local",
+                    },
+                    body: JSON.stringify(registerBody),
+                });
+                expect(res.status).toBe(401);
+            });
+
+            test("Creates a job from crontab fields", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify(registerBody),
+                });
+                expect(res.status).toBe(201);
+                expect(await res.json()).toEqual({
+                    id: expect.any(Number),
+                    tag_name: "crontab-sync-job",
+                    display_name: "crontab-sync-job",
+                    description: "docker run --name crontab-sync-job image",
+                    crontab: "0 2 * * *",
+                    logfile: "/var/log/sync.log",
+                    errorfile: "/var/log/sync.err",
+                    application_id: null,
+                    agent_id: 1,
+                    supervision_file: "",
+                });
+            });
+
+            test("Updates crontab fields without overwriting UI settings", async () => {
+                const created = await fetch(`${API_URL}/v1/jobs/register`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_name: "crontab-keep-ui",
+                        crontab: "0 3 * * *",
+                        description: "docker run --name crontab-keep-ui image",
+                    }),
+                });
+                const original = await created.json() as {id: number};
+                expect(created.status).toBe(201);
+
+                const settings = await fetch(`${API_URL}/v1/jobs/${original.id}/settings`, {
+                    method: "PATCH",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({
+                        display_name: "Nice name",
+                        description: "UI description",
+                        application_id: 1,
+                    }),
+                });
+                expect(settings.status).toBe(200);
+
+                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_name: "crontab-keep-ui",
+                        crontab: "15 3 * * *",
+                        logfile: "/var/log/keep.log",
+                        errorfile: "/var/log/keep.err",
+                        description: "docker run --name crontab-keep-ui image --updated",
+                        display_name: "should-not-apply",
+                        supervision_file: "/tmp/keep.sup",
+                    }),
+                });
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual({
+                    id: original.id,
+                    tag_name: "crontab-keep-ui",
+                    display_name: "Nice name",
+                    description: "UI description",
+                    crontab: "15 3 * * *",
+                    logfile: "/var/log/keep.log",
+                    errorfile: "/var/log/keep.err",
+                    application_id: 1,
+                    agent_id: 1,
+                    supervision_file: "/tmp/keep.sup",
+                });
+            });
+
+            test("Rejects registering a tag_name owned by another agent", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Agent-Host": "upsert-intruder.local",
+                    },
+                    body: JSON.stringify({
+                        tag_name: "gamma-job",
+                        crontab: "* * * * *",
+                    }),
+                });
+                expect(res.status).toBe(403);
+                expect(await res.text()).toBe("Forbidden");
+            });
+
+            test("Rejects an invalid tag_name", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({tag_name: "  ", crontab: "0 * * * *"}),
+                });
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid tag_name");
+            });
+
+            test("Rejects an invalid crontab", async () => {
+                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({tag_name: "crontab-invalid", crontab: "  "}),
+                });
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid crontab");
             });
         });
 
@@ -802,12 +984,12 @@ describe("+ API routes tests", () => {
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Job Intruder", host: "intruder.local", scope: "DEV"}),
                 });
-                const intruder = await created.json() as {hash_token: string};
+                await created.json();
                 const res = await fetch(`${API_URL}/v1/jobs/1`, {
                     method: "PUT",
                     headers: {
                         "Content-Type": "application/json",
-                        Authorization: `Bearer ${intruder.hash_token}`,
+                        "X-Agent-Host": "intruder.local",
                     },
                     body: JSON.stringify({
                         tag_name: "gamma-job",
@@ -821,7 +1003,7 @@ describe("+ API routes tests", () => {
                 expect(await res.text()).toBe("Forbidden");
             });
 
-            test("Rejects a missing token", async () => {
+            test("Rejects a missing host", async () => {
                 const res = await fetch(`${API_URL}/v1/jobs/1`, {
                     method: "PUT",
                     headers: {"Content-Type": "application/json"},
@@ -981,7 +1163,7 @@ describe("+ API routes tests", () => {
     describe("/v1/executions", () => {
         const ownerHeaders = {
             "Content-Type": "application/json",
-            Authorization: "Bearer testhash",
+            "X-Agent-Host": "agent-1.local",
         };
         const execJobBody = {
             tag_name: "exec-job",
@@ -1115,7 +1297,7 @@ describe("+ API routes tests", () => {
         });
 
         describe("POST /v1/executions", () => {
-            test("Rejects a missing token", async () => {
+            test("Rejects a missing host", async () => {
                 const res = await fetch(`${API_URL}/v1/executions`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
@@ -1128,12 +1310,12 @@ describe("+ API routes tests", () => {
                 expect(await res.text()).toBe("Unauthorized");
             });
 
-            test("Rejects an unknown token", async () => {
+            test("Rejects an unknown host", async () => {
                 const res = await fetch(`${API_URL}/v1/executions`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
-                        Authorization: "Bearer unknown-token",
+                        "X-Agent-Host": "unknown.local",
                     },
                     body: JSON.stringify({
                         job_id: 1,
@@ -1188,12 +1370,12 @@ describe("+ API routes tests", () => {
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Exec Intruder", host: "exec-intruder.local", scope: "DEV"}),
                 });
-                const intruder = await created.json() as {hash_token: string};
+                await created.json();
                 const jobRes = await fetch(`${API_URL}/v1/jobs`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
-                        Authorization: `Bearer ${intruder.hash_token}`,
+                        "X-Agent-Host": "exec-intruder.local",
                     },
                     body: JSON.stringify({
                         tag_name: "exec-intruder-job",
@@ -1349,12 +1531,12 @@ describe("+ API routes tests", () => {
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Exec Update Intruder", host: "exec-update-intruder.local", scope: "DEV"}),
                 });
-                const intruder = await created.json() as {hash_token: string};
+                await created.json();
                 const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {
                     method: "PUT",
                     headers: {
                         "Content-Type": "application/json",
-                        Authorization: `Bearer ${intruder.hash_token}`,
+                        "X-Agent-Host": "exec-update-intruder.local",
                     },
                     body: JSON.stringify({status: "error"}),
                 });
@@ -1362,7 +1544,7 @@ describe("+ API routes tests", () => {
                 expect(await res.text()).toBe("Forbidden");
             });
 
-            test("Rejects a missing token", async () => {
+            test("Rejects a missing host", async () => {
                 const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {
                     method: "PUT",
                     headers: {"Content-Type": "application/json"},
@@ -1388,7 +1570,7 @@ describe("+ API routes tests", () => {
                     method: "PATCH",
                     headers: {
                         "Content-Type": "application/json",
-                        "X-Hash-Token": "testhash",
+                        "X-Agent-Host": "agent-1.local",
                     },
                     body: JSON.stringify({status: "error"}),
                 });

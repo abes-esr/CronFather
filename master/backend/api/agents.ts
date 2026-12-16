@@ -1,16 +1,6 @@
 // Libs
-import {randomBytes} from "node:crypto";
 import {removeCachedAgent, setCachedAgent} from "@/cache";
 import {db} from "@/database/database";
-
-// Conf
-const HASH_TOKEN_BYTES = 32;
-export const HASH_TOKEN_LENGTH = HASH_TOKEN_BYTES * 2;
-
-// Hash
-export function generateHashToken(): string {
-    return randomBytes(HASH_TOKEN_BYTES).toString("hex");
-}
 
 
 // Data
@@ -21,7 +11,6 @@ export async function getAgents(): Promise<AgentListItem[]> {
             agents.name,
             agents.host,
             agents.last_update,
-            agents.hash_token,
             agents.scope,
             COUNT(jobs.id)::int AS job_count
         FROM agents
@@ -31,7 +20,6 @@ export async function getAgents(): Promise<AgentListItem[]> {
             agents.name,
             agents.host,
             agents.last_update,
-            agents.hash_token,
             agents.scope
         ORDER BY agents.name ASC;
     `;
@@ -45,7 +33,6 @@ export async function getAgentDetails(id: number): Promise<AgentListItem | null>
             agents.name,
             agents.host,
             agents.last_update,
-            agents.hash_token,
             agents.scope,
             COUNT(jobs.id)::int AS job_count
         FROM agents
@@ -56,7 +43,6 @@ export async function getAgentDetails(id: number): Promise<AgentListItem | null>
             agents.name,
             agents.host,
             agents.last_update,
-            agents.hash_token,
             agents.scope;
     `;
     if (!row) {
@@ -66,11 +52,10 @@ export async function getAgentDetails(id: number): Promise<AgentListItem | null>
 }
 
 export async function createAgent(name: string, host: string, scope: string): Promise<Agent> {
-    const hashToken = generateHashToken();
     try {
         const [agent] = await db<Agent[]>`
-            INSERT INTO agents (name, host, hash_token, scope)
-            VALUES (${name}, ${host}, ${hashToken}, ${scope})
+            INSERT INTO agents (name, host, scope)
+            VALUES (${name}, ${host}, ${scope})
             RETURNING *;
         `;
         if (!agent) {
@@ -86,6 +71,36 @@ export async function createAgent(name: string, host: string, scope: string): Pr
         }
         throw error;
     }
+}
+
+export async function registerAgent(name: string, host: string, scope: string): Promise<{agent: Agent; created: boolean}> {
+    const [existing] = await db<Agent[]>`
+        SELECT * FROM agents WHERE host = ${host};
+    `;
+    if (existing) {
+        const [agent] = await db<Agent[]>`
+            UPDATE agents
+            SET name = ${name}, scope = ${scope}, last_update = NOW()
+            WHERE host = ${host}
+            RETURNING *;
+        `;
+        if (!agent) {
+            throw new Error("Agent not created");
+        }
+        setCachedAgent(agent);
+        return {agent, created: false};
+    }
+
+    const [agent] = await db<Agent[]>`
+        INSERT INTO agents (name, host, scope, last_update)
+        VALUES (${name}, ${host}, ${scope}, NOW())
+        RETURNING *;
+    `;
+    if (!agent) {
+        throw new Error("Agent not created");
+    }
+    setCachedAgent(agent);
+    return {agent, created: true};
 }
 
 export async function updateAgent(id: number, name: string, host: string, scope: string): Promise<Agent | null> {
@@ -124,7 +139,7 @@ export async function deleteAgent(id: number): Promise<Agent | null> {
     }
 
     await db`DELETE FROM agents WHERE id = ${id};`;
-    removeCachedAgent(existing.hash_token);
+    removeCachedAgent(existing.host);
     
     return existing;
 }
@@ -136,7 +151,6 @@ export interface Agent {
     name: string;
     host: string;
     last_update: Date | null;
-    hash_token: string;
     scope: string;
 };
 

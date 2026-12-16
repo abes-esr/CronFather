@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     crontab character varying COLLATE pg_catalog."default" NOT NULL,
     logfile character varying COLLATE pg_catalog."default",
     errorfile character varying COLLATE pg_catalog."default",
-    application_id integer NOT NULL,
+    application_id integer,
     agent_id integer NOT NULL,
     supervision_file character varying COLLATE pg_catalog."default" NOT NULL,
     CONSTRAINT jobs_pkey PRIMARY KEY (id),

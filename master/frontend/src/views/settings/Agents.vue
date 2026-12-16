@@ -14,9 +14,6 @@ const selectedId = ref<number | 'new' | null>(null)
 const name = ref('')
 const host = ref('')
 const scope = ref('')
-const hashToken = ref('')
-const copied = ref(false)
-let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
 const selectedAgent = computed(() => {
   if (typeof selectedId.value !== 'number') {
@@ -29,8 +26,6 @@ function fillForm(agent: Agent | null) {
   name.value = agent?.name ?? ''
   host.value = agent?.host ?? ''
   scope.value = agent?.scope ?? ''
-  hashToken.value = agent?.hash_token ?? ''
-  copied.value = false
 }
 
 function startCreate() {
@@ -76,22 +71,6 @@ const canSave = computed(() => (
   && scope.value.trim().length > 0
   && !saveMutation.isPending.value
 ))
-
-async function copyHash() {
-  if (!hashToken.value) {
-    return
-  }
-  try {
-    await navigator.clipboard.writeText(hashToken.value)
-    copied.value = true
-    clearTimeout(copiedTimer)
-    copiedTimer = setTimeout(() => {
-      copied.value = false
-    }, 1500)
-  } catch {
-    copied.value = false
-  }
-}
 
 function errorMessage(error: unknown) {
   if (error instanceof ApiError) {
@@ -139,13 +118,6 @@ function errorMessage(error: unknown) {
         Scope
         <input v-model="scope" type="text" name="scope" required/>
       </label>
-      <div v-if="hashToken" class="hash-block">
-        <span>Hash</span>
-        <button type="button" class="hash" title="Cliquer pour copier" @click="copyHash">
-          {{ hashToken }}
-        </button>
-        <p v-if="copied" class="copied">Copié</p>
-      </div>
       <p v-if="saveMutation.error.value" class="error">
         {{ errorMessage(saveMutation.error.value) }}
       </p>
@@ -227,8 +199,7 @@ function errorMessage(error: unknown) {
   padding: 24px;
 }
 
-label,
-.hash-block {
+label {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -241,31 +212,6 @@ input {
   border-radius: 8px;
   background: var(--bg);
   color: var(--text-h);
-}
-
-.hash {
-  font: inherit;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  word-break: break-all;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text-h);
-  cursor: pointer;
-  text-align: left;
-}
-
-.hash:hover {
-  border-color: var(--accent-border);
-  background: var(--accent-bg);
-}
-
-.copied {
-  margin: 0;
-  font-size: 12px;
-  color: var(--text);
 }
 
 .error {

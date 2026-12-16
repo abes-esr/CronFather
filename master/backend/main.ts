@@ -5,8 +5,8 @@ import packageFile from "./package.json";
 
 // API
 import {createApplication, deleteApplication, getApplication, getApplicationDetails, getApplications, updateApplication} from "./api/applications";
-import {deleteJob, getJob, getJobDetails, getJobs, getJobsByAgentId, getJobsByApplicationId, parseJobPayload, parseJobSettingsPayload, updateJob, updateJobSettings, upsertJob} from "./api/jobs";
-import {createAgent, deleteAgent, getAgentDetails, getAgents, updateAgent} from "./api/agents";
+import {deleteJob, getJob, getJobDetails, getJobs, getJobsByAgentId, getJobsByApplicationId, parseJobPayload, parseJobRegisterPayload, parseJobSettingsPayload, registerJob, updateJob, updateJobSettings, upsertJob} from "./api/jobs";
+import {createAgent, deleteAgent, getAgentDetails, getAgents, registerAgent, updateAgent} from "./api/agents";
 import {addCorsToRoutes, CORS_HEADERS, withCors} from "./api/cors";
 import {
     assertJobOwnedByAgent,
@@ -272,6 +272,25 @@ export async function startServer() {
                         }
                     }
                 },
+                "/v1/agents/register": {
+                    POST: async req => {
+                        const body = await req.json() as {name?: unknown; host?: unknown; scope?: unknown};
+                        const name = typeof body.name === "string" ? body.name.trim() : "";
+                        const host = typeof body.host === "string" ? body.host.trim() : "";
+                        const scope = typeof body.scope === "string" ? body.scope.trim() : "";
+                        if (!name) {
+                            return new Response("Invalid name", {status: 400});
+                        }
+                        if (!host) {
+                            return new Response("Invalid host", {status: 400});
+                        }
+                        if (!scope) {
+                            return new Response("Invalid scope", {status: 400});
+                        }
+                        const {agent, created} = await registerAgent(name, host, scope);
+                        return Response.json(agent, {status: created ? 201 : 200});
+                    }
+                },
                 "/v1/agents/:id/jobs": {
                     GET: async req => {
                         const id = Number(req.params.id);
@@ -371,6 +390,27 @@ export async function startServer() {
                             if (error instanceof Error && error.message === "Application not found") {
                                 return new Response("Application not found", {status: 400});
                             }
+                            if (error instanceof Error && error.message === "Forbidden") {
+                                return new Response("Forbidden", {status: 403});
+                            }
+                            throw error;
+                        }
+                    }
+                },
+                "/v1/jobs/register": {
+                    POST: async req => {
+                        const agent = getAgentFromRequest(req);
+                        if (!agent) {
+                            return new Response("Unauthorized", {status: 401});
+                        }
+                        const parsed = parseJobRegisterPayload(await req.json());
+                        if (typeof parsed === "string") {
+                            return new Response(parsed, {status: 400});
+                        }
+                        try {
+                            const {job, created} = await registerJob({...parsed, agent_id: agent.id});
+                            return Response.json(job, {status: created ? 201 : 200});
+                        } catch (error) {
                             if (error instanceof Error && error.message === "Forbidden") {
                                 return new Response("Forbidden", {status: 403});
                             }

@@ -115,6 +115,33 @@ export async function upsertJob(input: JobInput): Promise<{job: Job; created: bo
     return {job, created: true};
 }
 
+export async function registerJob(input: JobRegisterInput): Promise<{job: Job; created: boolean}> {
+    const existing = await getJobByTagName(input.tag_name);
+    if (existing) {
+        if (existing.agent_id !== input.agent_id) {
+            throw new Error("Forbidden");
+        }
+        const job = await updateJobFromAgent(existing.id, input);
+        if (!job) {
+            throw new Error("Job not created");
+        }
+        return {job, created: false};
+    }
+
+    const job = await createJob({
+        tag_name: input.tag_name,
+        display_name: input.display_name || input.tag_name,
+        description: input.description,
+        crontab: input.crontab,
+        logfile: input.logfile,
+        errorfile: input.errorfile,
+        application_id: null,
+        agent_id: input.agent_id,
+        supervision_file: input.supervision_file ?? "",
+    });
+    return {job, created: true};
+}
+
 export async function createJob(input: JobInput): Promise<Job> {
     await assertApplication(input.application_id);
 
@@ -165,6 +192,21 @@ export async function updateJob(id: number, input: JobInput): Promise<Job | null
         }
         throw error;
     }
+}
+
+export async function updateJobFromAgent(id: number, input: JobRegisterInput): Promise<Job | null> {
+    const supervisionFile = input.supervision_file === undefined ? null : input.supervision_file;
+    const [job] = await db<Job[]>`
+        UPDATE jobs
+        SET
+            crontab = ${input.crontab},
+            logfile = ${input.logfile},
+            errorfile = ${input.errorfile},
+            supervision_file = COALESCE(${supervisionFile}, supervision_file)
+        WHERE id = ${id}
+        RETURNING *;
+    `;
+    return job ?? null;
 }
 
 export async function updateJobSettings(id: number, input: JobSettingsInput): Promise<Job | null> {
@@ -227,6 +269,34 @@ export function parseJobPayload(body: unknown): Omit<JobInput, "agent_id"> | str
         errorfile: readOptionalString(payload.errorfile),
         application_id,
         supervision_file,
+    };
+}
+
+export function parseJobRegisterPayload(body: unknown): Omit<JobRegisterInput, "agent_id"> | string {
+    if (!body || typeof body !== "object") {
+        return "Invalid body";
+    }
+    const payload = body as Record<string, unknown>;
+    const tag_name = readRequiredString(payload.tag_name);
+    const crontab = readRequiredString(payload.crontab);
+    if (!tag_name) {
+        return "Invalid tag_name";
+    }
+    if (!crontab) {
+        return "Invalid crontab";
+    }
+
+    const displayName = readRequiredString(payload.display_name);
+    return {
+        tag_name,
+        crontab,
+        logfile: readOptionalString(payload.logfile),
+        errorfile: readOptionalString(payload.errorfile),
+        description: readOptionalString(payload.description),
+        ...(displayName ? {display_name: displayName} : {}),
+        ...(payload.supervision_file === undefined
+            ? {}
+            : {supervision_file: readOptionalString(payload.supervision_file) ?? ""}),
     };
 }
 
@@ -334,4 +404,15 @@ export type JobInput = {
     application_id: number | null;
     agent_id: number;
     supervision_file: string;
+};
+
+export type JobRegisterInput = {
+    tag_name: string;
+    crontab: string;
+    logfile: string | null;
+    errorfile: string | null;
+    description: string | null;
+    display_name?: string;
+    supervision_file?: string;
+    agent_id: number;
 };
