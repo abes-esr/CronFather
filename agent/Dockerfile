@@ -1,9 +1,3 @@
-# Musl binary plus its loader in scratch. Build from this directory:
-#   docker build -t cronfather-agent .
-#
-# The image has no crontab(1). Mount the host crontab and set
-# CRONFATHER_CRONTAB_PATH (see docker-compose.yml).
-
 FROM rust:1.97-alpine AS build
 RUN apk add --no-cache musl-dev
 WORKDIR /src

@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: cronfather-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cronfather
+      POSTGRES_PASSWORD: cronfather
+      POSTGRES_DB: cronfather
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cronfather -d cronfather"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: cronfather-backend
+    container_name: cronfather-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "5169:5169"
+    environment:
+      DATABASE_URL: postgres://cronfather:cronfather@db:5432/cronfather
+      SLACK_BOT_TOKEN: ""
+      SLACK_CHANNEL: ""
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:5169
+    image: cronfather-frontend
+    container_name: cronfather-frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
