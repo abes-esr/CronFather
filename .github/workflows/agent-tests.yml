@@ -27,6 +27,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # The systemd runner does not source ~/.bashrc, so rustup's PATH is missing.
+      - name: Add rustup to PATH
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
       - name: Show toolchain
         run: |
           rustc --version
