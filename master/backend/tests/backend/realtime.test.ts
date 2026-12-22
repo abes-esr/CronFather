@@ -35,8 +35,10 @@ function connectAgent(
             reconnection: false,
             autoConnect: false,
         });
-        socket.on("ping", () => {
+        socket.on("ping", (...args: unknown[]) => {
             socket.emit("pong", {host});
+            const ack = args.find(arg => typeof arg === "function") as ((value: unknown) => void) | undefined;
+            ack?.({host});
         });
         if (options?.onReadFile) {
             socket.on("read_file", (payload: {path: string}, ack?: (result: unknown) => void) => {
@@ -171,6 +173,16 @@ describe("+ Socket.IO agent ping", () => {
             path: "/tmp/gamma.sup",
             content: "alive",
         });
+        socket.close();
+    });
+
+    test("POST /api/v1/agents/:id/ping reaches the agent room", async () => {
+        const socket = await connectAgent("agent-1.local");
+        const res = await fetch(`${API_URL}/api/v1/agents/1/ping`, {method: "POST"});
+        expect(res.status).toBe(200);
+        const body = await res.json() as {ok: boolean; last_response?: string | null; error?: string};
+        expect(body.ok).toBe(true);
+        expect(body.last_response).toEqual(expect.any(String));
         socket.close();
     });
 

@@ -34,6 +34,16 @@ export function deleteAgent(id: number) {
   })
 }
 
+export type AgentPingResponse =
+  | {ok: true; last_response: string | null}
+  | {ok: false; error: string}
+
+export function pingAgent(id: number) {
+  return apiRequest<AgentPingResponse>(`/api/v1/agents/${id}/ping`, {
+    method: 'POST',
+  })
+}
+
 
 export interface Agent {
   id: number

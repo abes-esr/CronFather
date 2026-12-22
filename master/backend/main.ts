@@ -8,7 +8,7 @@ import {createApplication, deleteApplication, getApplication, getApplicationDeta
 import {deleteJob, getJob, getJobDetails, getJobs, getJobsByAgentId, getJobsByApplicationId, parseJobPayload, parseJobRegisterPayload, parseJobSettingsPayload, registerJob, resolveJobFilePath, updateJob, updateJobSettings, upsertJob} from "./api/jobs";
 import {createAgent, deleteAgent, getAgentDetails, getAgents, registerAgent, updateAgent} from "./api/agents";
 import {addCorsToRoutes, CORS_HEADERS, withCors} from "./api/cors";
-import {isSocketIoPath, requestAgentFile, startRealtime, stopRealtime} from "./realtime";
+import {isSocketIoPath, pingAgentHost, requestAgentFile, startRealtime, stopRealtime} from "./realtime";
 import {servePublicFile} from "./static";
 import {
     assertJobOwnedByAgent,
@@ -288,6 +288,20 @@ export async function startServer() {
                         }
                         const {agent, created} = await registerAgent(name, host);
                         return Response.json(agent, {status: created ? 201 : 200});
+                    }
+                },
+                "/api/v1/agents/:id/ping": {
+                    POST: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        const agent = await getAgentDetails(id);
+                        if (!agent) {
+                            return new Response("Agent not found", {status: 404});
+                        }
+                        const result = await pingAgentHost(agent.host);
+                        return Response.json(result, {status: 200});
                     }
                 },
                 "/api/v1/agents/:id/jobs": {

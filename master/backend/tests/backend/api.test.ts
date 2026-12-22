@@ -327,6 +327,29 @@ describe("+ API routes tests", () => {
             });
         });
 
+        describe("POST /api/v1/agents/:id/ping", () => {
+            test("Returns offline when the agent is not connected", async () => {
+                const res = await fetch(`${API_URL}/api/v1/agents/1/ping`, {method: "POST"});
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual({
+                    ok: false,
+                    error: "Agent hors ligne",
+                });
+            });
+
+            test("Rejects an invalid id", async () => {
+                const res = await fetch(`${API_URL}/api/v1/agents/abc/ping`, {method: "POST"});
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid id");
+            });
+
+            test("Rejects a missing agent", async () => {
+                const res = await fetch(`${API_URL}/api/v1/agents/999999/ping`, {method: "POST"});
+                expect(res.status).toBe(404);
+                expect(await res.text()).toBe("Agent not found");
+            });
+        });
+
         describe("GET /api/v1/agents/:id/jobs", () => {
             test("Returns jobs owned by the agent", async () => {
                 const res = await fetch(`${API_URL}/api/v1/agents/1/jobs`);

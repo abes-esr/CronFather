@@ -100,6 +100,38 @@ export async function requestAgentFile(
     });
 }
 
+export const AGENT_PING_TIMEOUT_MS = 5_000;
+
+export type AgentPingResult =
+    | {ok: true; last_response: Date | null}
+    | {ok: false; error: string};
+
+export async function pingAgentHost(host: string): Promise<AgentPingResult> {
+    if (!io) {
+        return {ok: false, error: "Agent hors ligne"};
+    }
+
+    const sockets = await io.in(agentRoom(host)).fetchSockets();
+    if (sockets.length === 0) {
+        return {ok: false, error: "Agent hors ligne"};
+    }
+
+    const acked = await new Promise<boolean>(resolve => {
+        io!.timeout(AGENT_PING_TIMEOUT_MS).to(agentRoom(host)).emit(
+            "ping",
+            (error: Error | null, responses?: unknown[]) => {
+                resolve(!error && Boolean(responses?.length));
+            },
+        );
+    });
+    if (!acked) {
+        return {ok: false, error: "L'agent ne répond pas"};
+    }
+
+    const agent = await recordAgentResponse(host);
+    return {ok: true, last_response: agent?.last_response ?? null};
+}
+
 export function pingConnectedAgents() {
     io?.emit("ping");
 }

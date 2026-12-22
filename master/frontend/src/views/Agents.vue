@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import {computed} from 'vue'
-import {useQuery} from '@tanstack/vue-query'
+import {computed, ref} from 'vue'
+import {useMutation, useQuery, useQueryClient} from '@tanstack/vue-query'
 import {
   constructFilterFn,
   createColumnHelper,
@@ -18,7 +18,7 @@ import {
   useTable,
   type Header,
 } from '@tanstack/vue-table'
-import {getAgents, type AgentListItem} from '../api/agents'
+import {getAgents, pingAgent, type AgentListItem} from '../api/agents'
 import {ApiError} from '../api/request'
 import {agentFreshness, formatAgentLastUpdate} from '../utils/agentStatus'
 
@@ -59,14 +59,112 @@ const columns = columnHelper.columns([
     filterFn: filterFnFreshness,
     sortFn: sortFn_datetime,
   }),
+  columnHelper.display({
+    id: 'ping',
+    header: '',
+    enableSorting: false,
+    enableColumnFilter: false,
+  }),
 ])
 
 const emptyAgents: AgentListItem[] = []
+const queryClient = useQueryClient()
 const {data: agents, error: loadError, isPending: isLoading} = useQuery({
   queryKey: ['agents'],
   queryFn: getAgents,
 })
 const data = computed(() => agents.value ?? emptyAgents)
+const pingErrors = ref<Record<number, string>>({})
+
+function errorMessage(error: unknown) {
+  if (error instanceof ApiError) {
+    return error.message
+  }
+  if (error instanceof Error) {
+    return error.message
+  }
+  return 'Une erreur est survenue'
+}
+
+const pingMutation = useMutation({
+  mutationFn: pingAgent,
+  onSuccess: async (result, id) => {
+    if (!result.ok) {
+      pingErrors.value = {...pingErrors.value, [id]: result.error}
+      return
+    }
+    pingErrors.value = {...pingErrors.value, [id]: ''}
+    await queryClient.invalidateQueries({queryKey: ['agents']})
+  },
+  onError: (error, id) => {
+    pingErrors.value = {...pingErrors.value, [id]: errorMessage(error)}
+  },
+})
+
+const pingAllError = ref('')
+
+const pingAllMutation = useMutation({
+  mutationFn: async (ids: number[]) => Promise.all(ids.map(async id => {
+    try {
+      return {id, result: await pingAgent(id)}
+    } catch (error) {
+      return {id, result: {ok: false as const, error: errorMessage(error)}}
+    }
+  })),
+  onSuccess: async results => {
+    const next: Record<number, string> = {}
+    for (const {id, result} of results) {
+      next[id] = result.ok ? '' : result.error
+    }
+    pingErrors.value = next
+    pingAllError.value = failedPingSummary(next)
+    await queryClient.invalidateQueries({queryKey: ['agents']})
+  },
+  onError: error => {
+    pingAllError.value = errorMessage(error)
+  },
+})
+
+function failedPingSummary(errors: Record<number, string>) {
+  const failed = Object.values(errors).filter(Boolean).length
+  if (failed === 0) {
+    return ''
+  }
+  return failed === 1
+    ? '1 agent sans réponse'
+    : `${failed} agents sans réponse`
+}
+
+function pingRow(id: number) {
+  pingErrors.value = {...pingErrors.value, [id]: ''}
+  pingMutation.mutate(id)
+}
+
+function pingAll() {
+  const ids = data.value.map(agent => agent.id)
+  if (ids.length === 0) {
+    return
+  }
+  pingErrors.value = {}
+  pingAllError.value = ''
+  pingAllMutation.mutate(ids)
+}
+
+function isPingingAll() {
+  return pingAllMutation.isPending.value
+}
+
+function isPinging(id: number) {
+  return isPingingAll() || (pingMutation.isPending.value && pingMutation.variables.value === id)
+}
+
+const canPingAll = computed(() => (
+  !isPingingAll()
+  && !pingMutation.isPending.value
+  && data.value.length > 0
+))
+
+const pingAllTitle = computed(() => pingAllError.value || 'Ping tous les agents')
 
 const table = useTable({
   features,
@@ -101,16 +199,6 @@ function onSelectFilter(header: Header<typeof features, AgentListItem, unknown>,
   const raw = (event.target as HTMLSelectElement).value
   header.column.setFilterValue(raw === '' ? undefined : raw)
 }
-
-function errorMessage(error: unknown) {
-  if (error instanceof ApiError) {
-    return error.message
-  }
-  if (error instanceof Error) {
-    return error.message
-  }
-  return 'Une erreur est survenue'
-}
 </script>
 
 <template>
@@ -122,8 +210,22 @@ function errorMessage(error: unknown) {
       <table>
         <thead>
           <tr v-for="group in table.getHeaderGroups()" :key="group.id">
-            <th v-for="header in group.headers" :key="header.id">
-              <div class="th">
+            <th
+              v-for="header in group.headers"
+              :key="header.id"
+              :class="{ping: header.column.id === 'ping'}"
+            >
+              <button
+                v-if="header.column.id === 'ping'"
+                type="button"
+                class="ping-btn"
+                :disabled="!canPingAll"
+                :title="pingAllTitle"
+                @click="pingAll"
+              >
+                Ping
+              </button>
+              <div v-else class="th">
                 <button
                   type="button"
                   class="sort"
@@ -170,7 +272,11 @@ function errorMessage(error: unknown) {
             <td :colspan="columns.length">Aucun agent.</td>
           </tr>
           <tr v-for="row in table.getRowModel().rows" :key="row.id">
-            <td v-for="cell in row.getAllCells()" :key="cell.id">
+            <td
+              v-for="cell in row.getAllCells()"
+              :key="cell.id"
+              :class="{ping: cell.column.id === 'ping'}"
+            >
               <RouterLink
                 v-if="cell.column.id === 'name'"
                 class="agent-link"
@@ -189,6 +295,16 @@ function errorMessage(error: unknown) {
                 />
                 {{ formatAgentLastUpdate(row.original.last_response) }}
               </span>
+              <button
+                v-else-if="cell.column.id === 'ping'"
+                type="button"
+                class="ping-btn"
+                :disabled="isPinging(row.original.id)"
+                :title="pingErrors[row.original.id] || 'Envoyer un ping'"
+                @click="pingRow(row.original.id)"
+              >
+                Ping
+              </button>
               <FlexRender v-else :cell="cell"/>
             </td>
           </tr>
@@ -231,6 +347,33 @@ th {
   color: var(--text-h);
   font-weight: 500;
   font-size: 14px;
+}
+
+th.ping,
+td.ping {
+  width: 88px;
+  text-align: right;
+}
+
+.ping-btn {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ping-btn:hover:not(:disabled) {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.ping-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 tbody tr:last-child td {
