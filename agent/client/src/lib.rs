@@ -34,7 +34,7 @@ impl Client {
     pub async fn register(&self, name: &str) -> Result<Agent, Error> {
         self.send(
             reqwest::Method::POST,
-            "/v1/agents/register",
+            "/api/v1/agents/register",
             Some(&RegisterRequest {
                 name,
                 host: &self.host,
@@ -44,17 +44,17 @@ impl Client {
     }
 
     pub async fn register_job(&self, job: &RegisterJob) -> Result<Job, Error> {
-        self.send(reqwest::Method::POST, "/v1/jobs/register", Some(job))
+        self.send(reqwest::Method::POST, "/api/v1/jobs/register", Some(job))
             .await
     }
 
     pub async fn upsert_job(&self, job: &UpsertJob) -> Result<Job, Error> {
-        self.send(reqwest::Method::POST, "/v1/jobs", Some(job))
+        self.send(reqwest::Method::POST, "/api/v1/jobs", Some(job))
             .await
     }
 
     pub async fn create_execution(&self, execution: &CreateExecution) -> Result<Execution, Error> {
-        self.send(reqwest::Method::POST, "/v1/executions", Some(execution))
+        self.send(reqwest::Method::POST, "/api/v1/executions", Some(execution))
             .await
     }
 
@@ -65,7 +65,7 @@ impl Client {
     ) -> Result<Execution, Error> {
         self.send(
             reqwest::Method::PUT,
-            &format!("/v1/executions/{id}"),
+            &format!("/api/v1/executions/{id}"),
             Some(update),
         )
         .await

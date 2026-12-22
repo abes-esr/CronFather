@@ -3,11 +3,11 @@ import type {Execution} from './executions'
 
 
 export function getJobs() {
-  return apiRequest<JobListItem[]>('/v1/jobs')
+  return apiRequest<JobListItem[]>('/api/v1/jobs')
 }
 
 export function getJob(id: number) {
-  return apiRequest<JobDetails>(`/v1/jobs/${id}`)
+  return apiRequest<JobDetails>(`/api/v1/jobs/${id}`)
 }
 
 export function updateJob(
@@ -16,7 +16,7 @@ export function updateJob(
   description: string | null,
   applicationId: number | null,
 ) {
-  return apiRequest<Job>(`/v1/jobs/${id}/settings`, {
+  return apiRequest<Job>(`/api/v1/jobs/${id}/settings`, {
     method: 'PATCH',
     body: JSON.stringify({
       display_name: displayName,
@@ -27,13 +27,13 @@ export function updateJob(
 }
 
 export function deleteJob(id: number) {
-  return apiRequest<Job>(`/v1/jobs/${id}`, {
+  return apiRequest<Job>(`/api/v1/jobs/${id}`, {
     method: 'DELETE',
   })
 }
 
 export function getJobExecutions(id: number) {
-  return apiRequest<Execution[]>(`/v1/jobs/${id}/executions`)
+  return apiRequest<Execution[]>(`/api/v1/jobs/${id}/executions`)
 }
 
 

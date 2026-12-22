@@ -1,11 +1,3 @@
-# Lightweight cronie batch, modeled on abesesr/theses:main-batch-indexation
-# (Rocky + cronie, crontab installed from /etc/cron.d, crond -n).
-#
-#   docker build -t cronfather-mock /home/simon/DEV/CronFather/agent/mock
-#   docker run -d --name cronfather-mock cronfather-mock
-#
-# The image label cronfather.watch=true is inherited by the container.
-
 FROM rockylinux:9-minimal
 
 RUN microdnf -y install cronie \

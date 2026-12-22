@@ -2,15 +2,15 @@ import {apiRequest} from './request'
 
 
 export function getExecutions() {
-  return apiRequest<ExecutionListItem[]>('/v1/executions')
+  return apiRequest<ExecutionListItem[]>('/api/v1/executions')
 }
 
 export function getErrorExecutions() {
-  return apiRequest<ExecutionListItem[]>('/v1/executions/errors')
+  return apiRequest<ExecutionListItem[]>('/api/v1/executions/errors')
 }
 
 export function deleteExecution(id: number | string) {
-  return apiRequest<Execution>(`/v1/executions/${id}`, {
+  return apiRequest<Execution>(`/api/v1/executions/${id}`, {
     method: 'DELETE',
   })
 }

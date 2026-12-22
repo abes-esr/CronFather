@@ -15,12 +15,12 @@ services:
       timeout: 5s
       retries: 10
 
-  backend:
+  master:
     build:
       context: .
-      dockerfile: backend/Dockerfile
-    image: cronfather-backend
-    container_name: cronfather-backend
+      dockerfile: Dockerfile
+    image: cronfather-master
+    container_name: cronfather-master
     restart: unless-stopped
     depends_on:
       db:
@@ -31,17 +31,3 @@ services:
       DATABASE_URL: postgres://cronfather:cronfather@db:5432/cronfather
       SLACK_BOT_TOKEN: ""
       SLACK_CHANNEL: ""
-
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-      args:
-        VITE_API_URL: http://localhost:5169
-    image: cronfather-frontend
-    container_name: cronfather-frontend
-    restart: unless-stopped
-    ports:
-      - "8080:80"
-    depends_on:
-      - backend

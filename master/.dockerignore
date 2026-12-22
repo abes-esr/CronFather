@@ -1,11 +1,16 @@
-frontend
 sql
+pgdata
 **/.env
 **/.env.local
 **/.env.test
 **/node_modules
 backend/tests
+backend/public
+frontend/dist
+frontend/docker
 **/*.md
 .git
 **/.DS_Store
 **/*.tsbuildinfo
+**/*.lcov
+**/coverage

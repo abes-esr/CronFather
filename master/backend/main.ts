@@ -8,6 +8,7 @@ import {createApplication, deleteApplication, getApplication, getApplicationDeta
 import {deleteJob, getJob, getJobDetails, getJobs, getJobsByAgentId, getJobsByApplicationId, parseJobPayload, parseJobRegisterPayload, parseJobSettingsPayload, registerJob, updateJob, updateJobSettings, upsertJob} from "./api/jobs";
 import {createAgent, deleteAgent, getAgentDetails, getAgents, registerAgent, updateAgent} from "./api/agents";
 import {addCorsToRoutes, CORS_HEADERS, withCors} from "./api/cors";
+import {servePublicFile} from "./static";
 import {
     assertJobOwnedByAgent,
     createExecution,
@@ -148,7 +149,7 @@ export async function startServer() {
                 "/version" : new Response(packageFile.version),
 
                 // Applications
-                "/v1/applications": {
+                "/api/v1/applications": {
                     GET: async () => {
                         const apps = await getApplications();
                         return Response.json(apps, {status: 200});
@@ -164,7 +165,7 @@ export async function startServer() {
                         return Response.json(app, {status: 201});
                     }
                 },
-                "/v1/applications/:id/jobs": {
+                "/api/v1/applications/:id/jobs": {
                     GET: async req => {
                         const id = Number(req.params.id);
                         if (!Number.isInteger(id) || id < 1) {
@@ -178,7 +179,7 @@ export async function startServer() {
                         return Response.json(jobs, {status: 200});
                     }
                 },
-                "/v1/applications/:id": {
+                "/api/v1/applications/:id": {
                     GET: async req => {
                         const id = Number(req.params.id);
                         if (!Number.isInteger(id) || id < 1) {
@@ -226,7 +227,7 @@ export async function startServer() {
                         }
                     }
                 },
-                "/v1/applications/:id/executions": {
+                "/api/v1/applications/:id/executions": {
                     GET: async req => {
                         const id = Number(req.params.id);
                         if (!Number.isInteger(id) || id < 1) {
@@ -242,7 +243,7 @@ export async function startServer() {
                 },
 
                 // Agents
-                "/v1/agents": {
+                "/api/v1/agents": {
                     GET: async () => {
                         const agents = await getAgents();
                         return Response.json(agents, {status: 200});
@@ -268,7 +269,7 @@ export async function startServer() {
                         }
                     }
                 },
-                "/v1/agents/register": {
+                "/api/v1/agents/register": {
                     POST: async req => {
                         const body = await req.json() as {name?: unknown; host?: unknown};
                         const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -283,7 +284,7 @@ export async function startServer() {
                         return Response.json(agent, {status: created ? 201 : 200});
                     }
                 },
-                "/v1/agents/:id/jobs": {
+                "/api/v1/agents/:id/jobs": {
                     GET: async req => {
                         const id = Number(req.params.id);
                         if (!Number.isInteger(id) || id < 1) {
@@ -297,7 +298,7 @@ export async function startServer() {
                         return Response.json(jobs, {status: 200});
                     }
                 },
-                "/v1/agents/:id": {
+                "/api/v1/agents/:id": {
                     GET: async req => {
                         const id = Number(req.params.id);
                         if (!Number.isInteger(id) || id < 1) {
@@ -357,7 +358,7 @@ export async function startServer() {
                 },
 
                 // Jobs
-                "/v1/jobs": {
+                "/api/v1/jobs": {
                     GET: async () => {
                         const jobs = await getJobs();
                         return Response.json(jobs, {status: 200});
@@ -385,7 +386,7 @@ export async function startServer() {
                         }
                     }
                 },
-                "/v1/jobs/register": {
+                "/api/v1/jobs/register": {
                     POST: async req => {
                         const agent = getAgentFromRequest(req);
                         if (!agent) {
@@ -406,7 +407,7 @@ export async function startServer() {
                         }
                     }
                 },
-                "/v1/jobs/:id": {
+                "/api/v1/jobs/:id": {
                     GET: async req => {
                         const id = Number(req.params.id);
                         if (!Number.isInteger(id) || id < 1) {
@@ -436,12 +437,12 @@ export async function startServer() {
                         return Response.json(job, {status: 200});
                     }
                 },
-                "/v1/jobs/:id/settings": {
+                "/api/v1/jobs/:id/settings": {
                     PATCH: async req => {
                         return handleJobSettingsUpdate(req);
                     }
                 },
-                "/v1/jobs/:id/executions": {
+                "/api/v1/jobs/:id/executions": {
                     GET: async req => {
                         const id = Number(req.params.id);
                         if (!Number.isInteger(id) || id < 1) {
@@ -457,13 +458,13 @@ export async function startServer() {
                 },
 
                 // Executions
-                "/v1/executions/errors": {
+                "/api/v1/executions/errors": {
                     GET: async () => {
                         const executions = await getErrorExecutions();
                         return Response.json(executions, {status: 200});
                     }
                 },
-                "/v1/executions": {
+                "/api/v1/executions": {
                     GET: async () => {
                         const executions = await getExecutions();
                         return Response.json(executions, {status: 200});
@@ -491,7 +492,7 @@ export async function startServer() {
                         }
                     }
                 },
-                "/v1/executions/:id": {
+                "/api/v1/executions/:id": {
                     PUT: async req => {
                         return handleExecutionUpdate(req);
                     },
@@ -511,9 +512,19 @@ export async function startServer() {
                     }
                 }
             }),
-            fetch: req => {
+            fetch: async req => {
                 if (req.method === "OPTIONS") {
                     return new Response(null, {status: 204, headers: CORS_HEADERS});
+                }
+                const pathname = new URL(req.url).pathname;
+                if (
+                    (req.method === "GET" || req.method === "HEAD")
+                    && !pathname.startsWith("/api/")
+                ) {
+                    const served = await servePublicFile(req);
+                    if (served) {
+                        return served;
+                    }
                 }
                 return withCors(new Response("No route found", {status: 404}));
             },

@@ -23,10 +23,10 @@ describe("+ API routes tests", () => {
     });
 
 
-    describe("/v1/applications", () => {
-        describe("GET /v1/applications", () => {
+    describe("/api/v1/applications", () => {
+        describe("GET /api/v1/applications", () => {
             test("Returns seeded applications ordered by name", async () => {
-                const res = await fetch(`${API_URL}/v1/applications`);
+                const res = await fetch(`${API_URL}/api/v1/applications`);
                 expect(res.status).toBe(200);
 
                 const apps = await res.json();
@@ -38,9 +38,9 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("GET /v1/applications/:id", () => {
+        describe("GET /api/v1/applications/:id", () => {
             test("Returns the seeded application with job_count", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/3`);
+                const res = await fetch(`${API_URL}/api/v1/applications/3`);
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual({
                     id: 3,
@@ -51,7 +51,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Returns an application with no jobs", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/1`);
+                const res = await fetch(`${API_URL}/api/v1/applications/1`);
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual({
                     id: 1,
@@ -62,21 +62,21 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/abc`);
+                const res = await fetch(`${API_URL}/api/v1/applications/abc`);
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid id");
             });
 
             test("Rejects a missing application", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/999999`);
+                const res = await fetch(`${API_URL}/api/v1/applications/999999`);
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Application not found");
             });
         });
 
-        describe("GET /v1/applications/:id/jobs", () => {
+        describe("GET /api/v1/applications/:id/jobs", () => {
             test("Returns jobs of the application", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/3/jobs`);
+                const res = await fetch(`${API_URL}/api/v1/applications/3/jobs`);
                 expect(res.status).toBe(200);
                 const jobs = await res.json() as {tag_name: string; application_id: number}[];
                 expect(jobs).toHaveLength(1);
@@ -90,27 +90,27 @@ describe("+ API routes tests", () => {
             });
 
             test("Returns an empty list when the application has no jobs", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/1/jobs`);
+                const res = await fetch(`${API_URL}/api/v1/applications/1/jobs`);
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual([]);
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/abc/jobs`);
+                const res = await fetch(`${API_URL}/api/v1/applications/abc/jobs`);
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid id");
             });
 
             test("Rejects a missing application", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/999999/jobs`);
+                const res = await fetch(`${API_URL}/api/v1/applications/999999/jobs`);
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Application not found");
             });
         });
 
-        describe("POST /v1/applications", () => {
+        describe("POST /api/v1/applications", () => {
             test("Creates an application", async () => {
-                const res = await fetch(`${API_URL}/v1/applications`, {
+                const res = await fetch(`${API_URL}/api/v1/applications`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "  Delta  ", color: "#0000ff"}),
@@ -124,13 +124,13 @@ describe("+ API routes tests", () => {
                     color: "#0000ff",
                 });
 
-                const list = await fetch(`${API_URL}/v1/applications`);
+                const list = await fetch(`${API_URL}/api/v1/applications`);
                 const apps = await list.json() as {name: string}[];
                 expect(apps.map(item => item.name)).toContain("Delta");
             });
 
             test("Creates an application without color", async () => {
-                const res = await fetch(`${API_URL}/v1/applications`, {
+                const res = await fetch(`${API_URL}/api/v1/applications`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Epsilon"}),
@@ -143,7 +143,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an empty name", async () => {
-                const res = await fetch(`${API_URL}/v1/applications`, {
+                const res = await fetch(`${API_URL}/api/v1/applications`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "   "}),
@@ -153,9 +153,9 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("GET /v1/applications/:id/executions", () => {
+        describe("GET /api/v1/applications/:id/executions", () => {
             test("Returns latest executions with job names", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/3/executions`);
+                const res = await fetch(`${API_URL}/api/v1/applications/3/executions`);
                 expect(res.status).toBe(200);
 
                 const executions = await res.json() as {
@@ -184,27 +184,27 @@ describe("+ API routes tests", () => {
             });
 
             test("Returns an empty list when the application has no executions", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/1/executions`);
+                const res = await fetch(`${API_URL}/api/v1/applications/1/executions`);
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual([]);
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/abc/executions`);
+                const res = await fetch(`${API_URL}/api/v1/applications/abc/executions`);
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid id");
             });
 
             test("Rejects a missing application", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/999999/executions`);
+                const res = await fetch(`${API_URL}/api/v1/applications/999999/executions`);
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Application not found");
             });
         });
 
-        describe("PATCH /v1/applications/:id", () => {
+        describe("PATCH /api/v1/applications/:id", () => {
             test("Updates an application", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/1`, {
+                const res = await fetch(`${API_URL}/api/v1/applications/1`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Alpha Updated", color: "#111111"}),
@@ -218,7 +218,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/abc`, {
+                const res = await fetch(`${API_URL}/api/v1/applications/abc`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Nope"}),
@@ -228,7 +228,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects a missing application", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/999999`, {
+                const res = await fetch(`${API_URL}/api/v1/applications/999999`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Nope"}),
@@ -238,7 +238,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an empty name", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/1`, {
+                const res = await fetch(`${API_URL}/api/v1/applications/1`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: ""}),
@@ -248,15 +248,15 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("DELETE /v1/applications/:id", () => {
+        describe("DELETE /api/v1/applications/:id", () => {
             test("Refuses to delete an application that has jobs", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/3`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/applications/3`, {method: "DELETE"});
                 expect(res.status).toBe(409);
                 expect(await res.text()).toBe("Application has jobs");
             });
 
             test("Deletes an application without jobs", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/2`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/applications/2`, {method: "DELETE"});
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual({
                     id: 2,
@@ -264,19 +264,19 @@ describe("+ API routes tests", () => {
                     color: "#00ff00",
                 });
 
-                const list = await fetch(`${API_URL}/v1/applications`);
+                const list = await fetch(`${API_URL}/api/v1/applications`);
                 const apps = await list.json() as {id: number}[];
                 expect(apps.map(item => item.id)).not.toContain(2);
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/abc`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/applications/abc`, {method: "DELETE"});
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid id");
             });
 
             test("Rejects a missing application", async () => {
-                const res = await fetch(`${API_URL}/v1/applications/999999`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/applications/999999`, {method: "DELETE"});
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Application not found");
             });
@@ -284,10 +284,10 @@ describe("+ API routes tests", () => {
     });
 
 
-    describe("/v1/agents", () => {
-        describe("GET /v1/agents", () => {
+    describe("/api/v1/agents", () => {
+        describe("GET /api/v1/agents", () => {
             test("Returns seeded agents ordered by name", async () => {
-                const res = await fetch(`${API_URL}/v1/agents`);
+                const res = await fetch(`${API_URL}/api/v1/agents`);
                 expect(res.status).toBe(200);
 
                 const agents = await res.json();
@@ -300,9 +300,9 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("GET /v1/agents/:id", () => {
+        describe("GET /api/v1/agents/:id", () => {
             test("Returns the seeded agent with job_count", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/1`);
+                const res = await fetch(`${API_URL}/api/v1/agents/1`);
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual({
                     id: 1,
@@ -314,21 +314,21 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/abc`);
+                const res = await fetch(`${API_URL}/api/v1/agents/abc`);
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid id");
             });
 
             test("Rejects a missing agent", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/999999`);
+                const res = await fetch(`${API_URL}/api/v1/agents/999999`);
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Agent not found");
             });
         });
 
-        describe("GET /v1/agents/:id/jobs", () => {
+        describe("GET /api/v1/agents/:id/jobs", () => {
             test("Returns jobs owned by the agent", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/1/jobs`);
+                const res = await fetch(`${API_URL}/api/v1/agents/1/jobs`);
                 expect(res.status).toBe(200);
                 const jobs = await res.json() as {tag_name: string; agent_id: number}[];
                 expect(jobs).toHaveLength(1);
@@ -342,27 +342,27 @@ describe("+ API routes tests", () => {
             });
 
             test("Returns an empty list when the agent has no jobs", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/2/jobs`);
+                const res = await fetch(`${API_URL}/api/v1/agents/2/jobs`);
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual([]);
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/abc/jobs`);
+                const res = await fetch(`${API_URL}/api/v1/agents/abc/jobs`);
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid id");
             });
 
             test("Rejects a missing agent", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/999999/jobs`);
+                const res = await fetch(`${API_URL}/api/v1/agents/999999/jobs`);
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Agent not found");
             });
         });
 
-        describe("POST /v1/agents/register", () => {
+        describe("POST /api/v1/agents/register", () => {
             test("Creates an agent and sets last_update", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/register`, {
+                const res = await fetch(`${API_URL}/api/v1/agents/register`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "  Registered  ", host: "  agent-register.local  "}),
@@ -385,7 +385,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Updates an existing agent by host", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/register`, {
+                const res = await fetch(`${API_URL}/api/v1/agents/register`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Registered again", host: "agent-register.local"}),
@@ -399,7 +399,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an empty host", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/register`, {
+                const res = await fetch(`${API_URL}/api/v1/agents/register`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Nope", host: "  "}),
@@ -409,9 +409,9 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("POST /v1/agents", () => {
+        describe("POST /api/v1/agents", () => {
             test("Creates an agent", async () => {
-                const res = await fetch(`${API_URL}/v1/agents`, {
+                const res = await fetch(`${API_URL}/api/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "  Agent 3  ", host: "  agent-3.local  "}),
@@ -431,14 +431,14 @@ describe("+ API routes tests", () => {
                     last_update: null,
                 });
 
-                const list = await fetch(`${API_URL}/v1/agents`);
+                const list = await fetch(`${API_URL}/api/v1/agents`);
                 const agents = await list.json() as {name: string}[];
                 expect(agents.map(item => item.name)).toContain("Agent 3");
                 expect(AGENTS["agent-3.local"]?.name).toBe("Agent 3");
             });
 
             test("Rejects an empty name", async () => {
-                const res = await fetch(`${API_URL}/v1/agents`, {
+                const res = await fetch(`${API_URL}/api/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "   ", host: "agent-empty.local"}),
@@ -448,7 +448,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an empty host", async () => {
-                const res = await fetch(`${API_URL}/v1/agents`, {
+                const res = await fetch(`${API_URL}/api/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Agent Empty Host", host: "  "}),
@@ -458,7 +458,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects a duplicate host", async () => {
-                const res = await fetch(`${API_URL}/v1/agents`, {
+                const res = await fetch(`${API_URL}/api/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Clone", host: "agent-1.local"}),
@@ -468,9 +468,9 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("PATCH /v1/agents/:id", () => {
+        describe("PATCH /api/v1/agents/:id", () => {
             test("Updates an agent", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/2`, {
+                const res = await fetch(`${API_URL}/api/v1/agents/2`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Agent 2 Updated", host: "agent-2-updated.local"}),
@@ -487,7 +487,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/abc`, {
+                const res = await fetch(`${API_URL}/api/v1/agents/abc`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Nope", host: "nope.local"}),
@@ -497,7 +497,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects a missing agent", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/999999`, {
+                const res = await fetch(`${API_URL}/api/v1/agents/999999`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Nope", host: "nope.local"}),
@@ -507,7 +507,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects a duplicate host", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/2`, {
+                const res = await fetch(`${API_URL}/api/v1/agents/2`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Agent 2", host: "agent-1.local"}),
@@ -517,36 +517,36 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("DELETE /v1/agents/:id", () => {
+        describe("DELETE /api/v1/agents/:id", () => {
             test("Refuses to delete an agent that has jobs", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/1`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/agents/1`, {method: "DELETE"});
                 expect(res.status).toBe(409);
                 expect(await res.text()).toBe("Agent has jobs");
                 expect(AGENTS["agent-1.local"]?.id).toBe(1);
             });
 
             test("Deletes an agent without jobs", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/2`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/agents/2`, {method: "DELETE"});
                 expect(res.status).toBe(200);
 
                 const agent = await res.json() as {id: number; name: string};
                 expect(agent.id).toBe(2);
                 expect(agent.name).toBe("Agent 2 Updated");
 
-                const list = await fetch(`${API_URL}/v1/agents`);
+                const list = await fetch(`${API_URL}/api/v1/agents`);
                 const agents = await list.json() as {id: number}[];
                 expect(agents.map(item => item.id)).not.toContain(2);
                 expect(AGENTS["agent-2-updated.local"]).toBeUndefined();
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/abc`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/agents/abc`, {method: "DELETE"});
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid id");
             });
 
             test("Rejects a missing agent", async () => {
-                const res = await fetch(`${API_URL}/v1/agents/999999`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/agents/999999`, {method: "DELETE"});
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Agent not found");
             });
@@ -554,7 +554,7 @@ describe("+ API routes tests", () => {
     });
 
 
-    describe("/v1/jobs", () => {
+    describe("/api/v1/jobs", () => {
         const ownerHeaders = {
             "Content-Type": "application/json",
             "X-Agent-Host": "agent-1.local",
@@ -569,10 +569,10 @@ describe("+ API routes tests", () => {
             supervision_file: "/tmp/alpha.sup",
         };
 
-        describe("GET /v1/jobs", () => {
+        describe("GET /api/v1/jobs", () => {
             test("Returns seeded jobs ordered by tag_name", async () => {
                 const before = Date.now();
-                const res = await fetch(`${API_URL}/v1/jobs`);
+                const res = await fetch(`${API_URL}/api/v1/jobs`);
                 expect(res.status).toBe(200);
 
                 const jobs = await res.json() as {
@@ -602,10 +602,10 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("GET /v1/jobs/:id", () => {
+        describe("GET /api/v1/jobs/:id", () => {
             test("Returns the seeded job with application, agent and next execution", async () => {
                 const before = Date.now();
-                const res = await fetch(`${API_URL}/v1/jobs/1`);
+                const res = await fetch(`${API_URL}/api/v1/jobs/1`);
                 expect(res.status).toBe(200);
 
                 const job = await res.json() as {
@@ -635,21 +635,21 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/abc`);
+                const res = await fetch(`${API_URL}/api/v1/jobs/abc`);
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid id");
             });
 
             test("Rejects a missing job", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/999999`);
+                const res = await fetch(`${API_URL}/api/v1/jobs/999999`);
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Job not found");
             });
         });
 
-        describe("GET /v1/jobs/:id/executions", () => {
+        describe("GET /api/v1/jobs/:id/executions", () => {
             test("Returns seeded executions for the job", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/1/executions`);
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/executions`);
                 expect(res.status).toBe(200);
 
                 const executions = await res.json() as {
@@ -669,9 +669,9 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("POST /v1/jobs", () => {
+        describe("POST /api/v1/jobs", () => {
             test("Rejects a missing host", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify(jobBody),
@@ -681,7 +681,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an unknown host", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
@@ -693,7 +693,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Creates a job for the authenticated agent", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify(jobBody),
@@ -714,14 +714,14 @@ describe("+ API routes tests", () => {
             });
 
             test("Updates an existing job with the same tag_name", async () => {
-                const created = await fetch(`${API_URL}/v1/jobs`, {
+                const created = await fetch(`${API_URL}/api/v1/jobs`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify(jobBody),
                 });
                 const original = await created.json() as {id: number};
 
-                const res = await fetch(`${API_URL}/v1/jobs`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -746,13 +746,13 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects upserting a tag_name owned by another agent", async () => {
-                const created = await fetch(`${API_URL}/v1/agents`, {
+                const created = await fetch(`${API_URL}/api/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Job Upsert Intruder", host: "upsert-intruder.local"}),
                 });
                 await created.json();
-                const res = await fetch(`${API_URL}/v1/jobs`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
@@ -771,7 +771,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an invalid tag_name", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({...jobBody, tag_name: "  "}),
@@ -781,7 +781,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an unknown application_id", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({...jobBody, tag_name: "other-job", application_id: 999999}),
@@ -791,7 +791,7 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("POST /v1/jobs/register", () => {
+        describe("POST /api/v1/jobs/register", () => {
             const registerBody = {
                 tag_name: "crontab-sync-job",
                 crontab: "0 2 * * *",
@@ -802,7 +802,7 @@ describe("+ API routes tests", () => {
             };
 
             test("Rejects a missing host", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/register`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify(registerBody),
@@ -812,7 +812,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an unknown host", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/register`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
@@ -824,7 +824,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Creates a job from crontab fields", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/register`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify(registerBody),
@@ -845,7 +845,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Updates crontab fields without overwriting UI settings", async () => {
-                const created = await fetch(`${API_URL}/v1/jobs/register`, {
+                const created = await fetch(`${API_URL}/api/v1/jobs/register`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -857,7 +857,7 @@ describe("+ API routes tests", () => {
                 const original = await created.json() as {id: number};
                 expect(created.status).toBe(201);
 
-                const settings = await fetch(`${API_URL}/v1/jobs/${original.id}/settings`, {
+                const settings = await fetch(`${API_URL}/api/v1/jobs/${original.id}/settings`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({
@@ -868,7 +868,7 @@ describe("+ API routes tests", () => {
                 });
                 expect(settings.status).toBe(200);
 
-                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/register`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -897,7 +897,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects registering a tag_name owned by another agent", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/register`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
@@ -913,7 +913,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an invalid tag_name", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/register`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({tag_name: "  ", crontab: "0 * * * *"}),
@@ -923,7 +923,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an invalid crontab", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/register`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/register`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({tag_name: "crontab-invalid", crontab: "  "}),
@@ -933,9 +933,9 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("PUT /v1/jobs/:id", () => {
+        describe("PUT /api/v1/jobs/:id", () => {
             test("Updates a job owned by the authenticated agent", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/1`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1`, {
                     method: "PUT",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -961,13 +961,13 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an update from another agent", async () => {
-                const created = await fetch(`${API_URL}/v1/agents`, {
+                const created = await fetch(`${API_URL}/api/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Job Intruder", host: "intruder.local"}),
                 });
                 await created.json();
-                const res = await fetch(`${API_URL}/v1/jobs/1`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1`, {
                     method: "PUT",
                     headers: {
                         "Content-Type": "application/json",
@@ -986,7 +986,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects a missing host", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/1`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1`, {
                     method: "PUT",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({
@@ -1001,7 +1001,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects a missing job", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/999999`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/999999`, {
                     method: "PUT",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1017,9 +1017,9 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("PATCH /v1/jobs/:id", () => {
+        describe("PATCH /api/v1/jobs/:id", () => {
             test("Updates a job with the same ownership rules as PUT", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/1`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1`, {
                     method: "PATCH",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1037,9 +1037,9 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("PATCH /v1/jobs/:id/settings", () => {
+        describe("PATCH /api/v1/jobs/:id/settings", () => {
             test("Updates UI-owned fields without agent auth", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/1/settings`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/settings`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({
@@ -1064,7 +1064,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Clears application_id", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/1/settings`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/settings`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({
@@ -1080,7 +1080,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an empty display_name", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/1/settings`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/settings`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({display_name: "  ", application_id: 1}),
@@ -1090,7 +1090,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an unknown application_id", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/1/settings`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/settings`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({display_name: "Gamma settings", application_id: 999999}),
@@ -1100,7 +1100,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/abc/settings`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/abc/settings`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({display_name: "Nope"}),
@@ -1110,7 +1110,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects a missing job", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/999999/settings`, {
+                const res = await fetch(`${API_URL}/api/v1/jobs/999999/settings`, {
                     method: "PATCH",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({display_name: "Nope"}),
@@ -1120,21 +1120,21 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("DELETE /v1/jobs/:id", () => {
+        describe("DELETE /api/v1/jobs/:id", () => {
             test("Deletes a job", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/1`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/jobs/1`, {method: "DELETE"});
                 expect(res.status).toBe(200);
                 const job = await res.json() as {id: number; tag_name: string};
                 expect(job.id).toBe(1);
                 expect(job.tag_name).toBe("gamma-job");
 
-                const list = await fetch(`${API_URL}/v1/jobs`);
+                const list = await fetch(`${API_URL}/api/v1/jobs`);
                 const jobs = await list.json() as {id: number}[];
                 expect(jobs.map(item => item.id)).not.toContain(1);
             });
 
             test("Rejects a missing job", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/999999`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/jobs/999999`, {method: "DELETE"});
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Job not found");
             });
@@ -1142,7 +1142,7 @@ describe("+ API routes tests", () => {
     });
 
 
-    describe("/v1/executions", () => {
+    describe("/api/v1/executions", () => {
         const ownerHeaders = {
             "Content-Type": "application/json",
             "X-Agent-Host": "agent-1.local",
@@ -1156,9 +1156,9 @@ describe("+ API routes tests", () => {
         let ownedJobId: number;
         let ownedExecutionId: number | string;
 
-        describe("GET /v1/executions", () => {
+        describe("GET /api/v1/executions", () => {
             test("Returns seeded executions ordered by start_timestamp", async () => {
-                const res = await fetch(`${API_URL}/v1/executions`);
+                const res = await fetch(`${API_URL}/api/v1/executions`);
                 expect(res.status).toBe(200);
 
                 const executions = await res.json() as {
@@ -1197,15 +1197,15 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("GET /v1/executions/errors", () => {
+        describe("GET /api/v1/executions/errors", () => {
             test("Returns an empty list when there are no error executions", async () => {
-                const res = await fetch(`${API_URL}/v1/executions/errors`);
+                const res = await fetch(`${API_URL}/api/v1/executions/errors`);
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual([]);
             });
 
             test("Returns latest error executions ordered by start_timestamp", async () => {
-                const jobRes = await fetch(`${API_URL}/v1/jobs`, {
+                const jobRes = await fetch(`${API_URL}/api/v1/jobs`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1218,7 +1218,7 @@ describe("+ API routes tests", () => {
                 expect(jobRes.status).toBe(201);
                 const job = await jobRes.json() as {id: number};
 
-                const earlier = await fetch(`${API_URL}/v1/executions`, {
+                const earlier = await fetch(`${API_URL}/api/v1/executions`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1230,7 +1230,7 @@ describe("+ API routes tests", () => {
                 expect(earlier.status).toBe(201);
                 const earlierExecution = await earlier.json() as {id: number | string};
 
-                const later = await fetch(`${API_URL}/v1/executions`, {
+                const later = await fetch(`${API_URL}/api/v1/executions`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1242,7 +1242,7 @@ describe("+ API routes tests", () => {
                 expect(later.status).toBe(201);
                 const laterExecution = await later.json() as {id: number | string};
 
-                const success = await fetch(`${API_URL}/v1/executions`, {
+                const success = await fetch(`${API_URL}/api/v1/executions`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1253,7 +1253,7 @@ describe("+ API routes tests", () => {
                 });
                 expect(success.status).toBe(201);
 
-                const res = await fetch(`${API_URL}/v1/executions/errors`);
+                const res = await fetch(`${API_URL}/api/v1/executions/errors`);
                 expect(res.status).toBe(200);
                 const executions = await res.json() as {
                     id: number | string;
@@ -1278,9 +1278,9 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("POST /v1/executions", () => {
+        describe("POST /api/v1/executions", () => {
             test("Rejects a missing host", async () => {
-                const res = await fetch(`${API_URL}/v1/executions`, {
+                const res = await fetch(`${API_URL}/api/v1/executions`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({
@@ -1293,7 +1293,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an unknown host", async () => {
-                const res = await fetch(`${API_URL}/v1/executions`, {
+                const res = await fetch(`${API_URL}/api/v1/executions`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
@@ -1308,7 +1308,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Creates an execution for a job owned by the authenticated agent", async () => {
-                const jobRes = await fetch(`${API_URL}/v1/jobs`, {
+                const jobRes = await fetch(`${API_URL}/api/v1/jobs`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify(execJobBody),
@@ -1317,7 +1317,7 @@ describe("+ API routes tests", () => {
                 const job = await jobRes.json() as {id: number};
                 ownedJobId = job.id;
 
-                const res = await fetch(`${API_URL}/v1/executions`, {
+                const res = await fetch(`${API_URL}/api/v1/executions`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1347,13 +1347,13 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects creating an execution for another agent's job", async () => {
-                const created = await fetch(`${API_URL}/v1/agents`, {
+                const created = await fetch(`${API_URL}/api/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Exec Intruder", host: "exec-intruder.local"}),
                 });
                 await created.json();
-                const jobRes = await fetch(`${API_URL}/v1/jobs`, {
+                const jobRes = await fetch(`${API_URL}/api/v1/jobs`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
@@ -1368,7 +1368,7 @@ describe("+ API routes tests", () => {
                 });
                 const job = await jobRes.json() as {id: number};
 
-                const res = await fetch(`${API_URL}/v1/executions`, {
+                const res = await fetch(`${API_URL}/api/v1/executions`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1381,7 +1381,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an unknown job_id", async () => {
-                const res = await fetch(`${API_URL}/v1/executions`, {
+                const res = await fetch(`${API_URL}/api/v1/executions`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1394,7 +1394,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an invalid start_timestamp", async () => {
-                const res = await fetch(`${API_URL}/v1/executions`, {
+                const res = await fetch(`${API_URL}/api/v1/executions`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1407,7 +1407,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an invalid status", async () => {
-                const res = await fetch(`${API_URL}/v1/executions`, {
+                const res = await fetch(`${API_URL}/api/v1/executions`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1421,9 +1421,9 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("GET /v1/jobs/:id/executions", () => {
+        describe("GET /api/v1/jobs/:id/executions", () => {
             test("Returns executions for a job", async () => {
-                const earlier = await fetch(`${API_URL}/v1/executions`, {
+                const earlier = await fetch(`${API_URL}/api/v1/executions`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1434,7 +1434,7 @@ describe("+ API routes tests", () => {
                 });
                 expect(earlier.status).toBe(201);
 
-                const res = await fetch(`${API_URL}/v1/jobs/${ownedJobId}/executions`);
+                const res = await fetch(`${API_URL}/api/v1/jobs/${ownedJobId}/executions`);
                 expect(res.status).toBe(200);
 
                 const executions = await res.json() as {
@@ -1452,7 +1452,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Returns an empty list when the job has no executions", async () => {
-                const jobRes = await fetch(`${API_URL}/v1/jobs`, {
+                const jobRes = await fetch(`${API_URL}/api/v1/jobs`, {
                     method: "POST",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1464,27 +1464,27 @@ describe("+ API routes tests", () => {
                 });
                 const job = await jobRes.json() as {id: number};
 
-                const res = await fetch(`${API_URL}/v1/jobs/${job.id}/executions`);
+                const res = await fetch(`${API_URL}/api/v1/jobs/${job.id}/executions`);
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual([]);
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/abc/executions`);
+                const res = await fetch(`${API_URL}/api/v1/jobs/abc/executions`);
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid id");
             });
 
             test("Rejects a missing job", async () => {
-                const res = await fetch(`${API_URL}/v1/jobs/999999/executions`);
+                const res = await fetch(`${API_URL}/api/v1/jobs/999999/executions`);
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Job not found");
             });
         });
 
-        describe("PUT /v1/executions/:id", () => {
+        describe("PUT /api/v1/executions/:id", () => {
             test("Updates an execution whose job belongs to the authenticated agent", async () => {
-                const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {
+                const res = await fetch(`${API_URL}/api/v1/executions/${ownedExecutionId}`, {
                     method: "PUT",
                     headers: ownerHeaders,
                     body: JSON.stringify({
@@ -1508,13 +1508,13 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects an update from another agent", async () => {
-                const created = await fetch(`${API_URL}/v1/agents`, {
+                const created = await fetch(`${API_URL}/api/v1/agents`, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({name: "Exec Update Intruder", host: "exec-update-intruder.local"}),
                 });
                 await created.json();
-                const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {
+                const res = await fetch(`${API_URL}/api/v1/executions/${ownedExecutionId}`, {
                     method: "PUT",
                     headers: {
                         "Content-Type": "application/json",
@@ -1527,7 +1527,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects a missing host", async () => {
-                const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {
+                const res = await fetch(`${API_URL}/api/v1/executions/${ownedExecutionId}`, {
                     method: "PUT",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({status: "error"}),
@@ -1536,7 +1536,7 @@ describe("+ API routes tests", () => {
             });
 
             test("Rejects a missing execution", async () => {
-                const res = await fetch(`${API_URL}/v1/executions/999999`, {
+                const res = await fetch(`${API_URL}/api/v1/executions/999999`, {
                     method: "PUT",
                     headers: ownerHeaders,
                     body: JSON.stringify({status: "error"}),
@@ -1546,9 +1546,9 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("PATCH /v1/executions/:id", () => {
+        describe("PATCH /api/v1/executions/:id", () => {
             test("Updates an execution with the same ownership rules as PUT", async () => {
-                const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {
+                const res = await fetch(`${API_URL}/api/v1/executions/${ownedExecutionId}`, {
                     method: "PATCH",
                     headers: {
                         "Content-Type": "application/json",
@@ -1563,27 +1563,27 @@ describe("+ API routes tests", () => {
             });
         });
 
-        describe("DELETE /v1/executions/:id", () => {
+        describe("DELETE /api/v1/executions/:id", () => {
             test("Deletes an execution", async () => {
-                const res = await fetch(`${API_URL}/v1/executions/${ownedExecutionId}`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/executions/${ownedExecutionId}`, {method: "DELETE"});
                 expect(res.status).toBe(200);
                 const execution = await res.json() as {id: number | string; job_id: number};
                 expect(Number(execution.id)).toBe(Number(ownedExecutionId));
                 expect(execution.job_id).toBe(ownedJobId);
 
-                const list = await fetch(`${API_URL}/v1/executions`);
+                const list = await fetch(`${API_URL}/api/v1/executions`);
                 const executions = await list.json() as {id: number | string}[];
                 expect(executions.map(item => Number(item.id))).not.toContain(Number(ownedExecutionId));
             });
 
             test("Rejects a missing execution", async () => {
-                const res = await fetch(`${API_URL}/v1/executions/999999`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/executions/999999`, {method: "DELETE"});
                 expect(res.status).toBe(404);
                 expect(await res.text()).toBe("Execution not found");
             });
 
             test("Rejects an invalid id", async () => {
-                const res = await fetch(`${API_URL}/v1/executions/abc`, {method: "DELETE"});
+                const res = await fetch(`${API_URL}/api/v1/executions/abc`, {method: "DELETE"});
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("Invalid id");
             });

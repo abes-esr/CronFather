@@ -3,33 +3,33 @@ import type {JobListItem} from './jobs'
 
 
 export function getAgents() {
-  return apiRequest<AgentListItem[]>('/v1/agents')
+  return apiRequest<AgentListItem[]>('/api/v1/agents')
 }
 
 export function getAgent(id: number) {
-  return apiRequest<AgentListItem>(`/v1/agents/${id}`)
+  return apiRequest<AgentListItem>(`/api/v1/agents/${id}`)
 }
 
 export function getAgentJobs(id: number) {
-  return apiRequest<JobListItem[]>(`/v1/agents/${id}/jobs`)
+  return apiRequest<JobListItem[]>(`/api/v1/agents/${id}/jobs`)
 }
 
 export function createAgent(name: string, host: string) {
-  return apiRequest<Agent>('/v1/agents', {
+  return apiRequest<Agent>('/api/v1/agents', {
     method: 'POST',
     body: JSON.stringify({name, host}),
   })
 }
 
 export function updateAgent(id: number, name: string, host: string) {
-  return apiRequest<Agent>(`/v1/agents/${id}`, {
+  return apiRequest<Agent>(`/api/v1/agents/${id}`, {
     method: 'PATCH',
     body: JSON.stringify({name, host}),
   })
 }
 
 export function deleteAgent(id: number) {
-  return apiRequest<Agent>(`/v1/agents/${id}`, {
+  return apiRequest<Agent>(`/api/v1/agents/${id}`, {
     method: 'DELETE',
   })
 }
