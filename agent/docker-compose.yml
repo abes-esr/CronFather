@@ -1,6 +1,6 @@
 services:
   agent:
-    image: abesesr/cronfather-agent:latest
+    image: abesesr/cronfather-agent:main
     container_name: cronfather-agent
     restart: unless-stopped
     extra_hosts:

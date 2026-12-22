@@ -16,10 +16,7 @@ services:
       retries: 10
 
   master:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: cronfather-master
+    image: cronfather-master:main
     container_name: cronfather-master
     restart: unless-stopped
     depends_on:
