@@ -121,6 +121,8 @@ pub struct Agent {
     pub name: String,
     pub host: String,
     pub last_update: Option<String>,
+    #[serde(default)]
+    pub last_response: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

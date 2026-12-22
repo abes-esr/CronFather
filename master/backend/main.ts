@@ -8,6 +8,7 @@ import {createApplication, deleteApplication, getApplication, getApplicationDeta
 import {deleteJob, getJob, getJobDetails, getJobs, getJobsByAgentId, getJobsByApplicationId, parseJobPayload, parseJobRegisterPayload, parseJobSettingsPayload, registerJob, updateJob, updateJobSettings, upsertJob} from "./api/jobs";
 import {createAgent, deleteAgent, getAgentDetails, getAgents, registerAgent, updateAgent} from "./api/agents";
 import {addCorsToRoutes, CORS_HEADERS, withCors} from "./api/cors";
+import {isSocketIoPath, startRealtime, stopRealtime} from "./realtime";
 import {servePublicFile} from "./static";
 import {
     assertJobOwnedByAgent,
@@ -136,13 +137,18 @@ async function handleExecutionUpdate(req: Request & {params: {id: string}}) {
 
 
 // WebServer
-let server: Bun.Server<undefined> | null = null;
+let server: ReturnType<typeof Bun.serve> | null = null;
 export async function startServer() {
     if (!server) {
         await initCache();
-        
+        const engine = startRealtime();
+        const engineHandler = engine.handler();
+
         server = Bun.serve({
             port: Bun.env.APP_PORT ?? 3000,
+            idleTimeout: engineHandler.idleTimeout,
+            maxRequestBodySize: engineHandler.maxRequestBodySize,
+            websocket: engineHandler.websocket,
             routes: addCorsToRoutes({
                 // General
                 "/status": new Response("Ok"),
@@ -512,11 +518,14 @@ export async function startServer() {
                     }
                 }
             }),
-            fetch: async req => {
+            fetch: async (req, bunServer) => {
+                const pathname = new URL(req.url).pathname;
+                if (isSocketIoPath(pathname)) {
+                    return engine.handleRequest(req, bunServer);
+                }
                 if (req.method === "OPTIONS") {
                     return new Response(null, {status: 204, headers: CORS_HEADERS});
                 }
-                const pathname = new URL(req.url).pathname;
                 if (
                     (req.method === "GET" || req.method === "HEAD")
                     && !pathname.startsWith("/api/")
@@ -545,7 +554,8 @@ export function getHttpServer() {
 }
 export function stopServer() {
     if (server) {
-        server.stop();
+        stopRealtime();
+        server.stop(true);
         server = null;
         console.info("Server stopped");
     }

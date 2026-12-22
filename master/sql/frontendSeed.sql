@@ -4,12 +4,12 @@ DELETE FROM jobs WHERE tag_name LIKE 'demo-%';
 DELETE FROM agents WHERE host LIKE 'demo-%';
 
 
-INSERT INTO agents (name, host, last_update) VALUES
-('Thèses PROD', 'demo-theses-prod.local', NOW() - INTERVAL '2 minutes'),
-('Thèses DEV', 'demo-theses-dev.local', NOW() - INTERVAL '35 minutes'),
-('STAR STEP PROD', 'demo-starstep-prod.local', NOW() - INTERVAL '4 days'),
-('STAR STEP DEV', 'demo-starstep-dev.local', NOW() - INTERVAL '9 days'),
-('Dégat PROD', 'demo-degat-prod.local', NOW() - INTERVAL '12 days');
+INSERT INTO agents (name, host, last_update, last_response) VALUES
+('Thèses PROD', 'demo-theses-prod.local', NOW() - INTERVAL '2 minutes', NOW() - INTERVAL '2 minutes'),
+('Thèses DEV', 'demo-theses-dev.local', NOW() - INTERVAL '35 minutes', NOW() - INTERVAL '35 minutes'),
+('STAR STEP PROD', 'demo-starstep-prod.local', NOW() - INTERVAL '4 days', NOW() - INTERVAL '4 days'),
+('STAR STEP DEV', 'demo-starstep-dev.local', NOW() - INTERVAL '9 days', NOW() - INTERVAL '9 days'),
+('Dégat PROD', 'demo-degat-prod.local', NOW() - INTERVAL '12 days', NOW() - INTERVAL '12 days');
 
 
 INSERT INTO jobs (

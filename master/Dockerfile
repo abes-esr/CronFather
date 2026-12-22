@@ -9,6 +9,10 @@ RUN bun run build
 
 FROM oven/bun:1.5-alpine AS backend
 WORKDIR /src
+COPY backend/package.json backend/bun.lock ./backend/
+WORKDIR /src/backend
+RUN bun install --frozen-lockfile
+WORKDIR /src
 COPY backend ./backend
 COPY migrations ./migrations
 WORKDIR /src/backend

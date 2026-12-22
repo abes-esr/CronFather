@@ -14,9 +14,14 @@
     "test": "bun test"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "socket.io-client": "4"
   },
   "peerDependencies": {
     "typescript": "^7"
+  },
+  "dependencies": {
+    "@socket.io/bun-engine": "^0.1.2",
+    "socket.io": "4"
   }
 }

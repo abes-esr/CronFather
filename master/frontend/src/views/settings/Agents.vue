@@ -3,6 +3,7 @@ import {computed, ref, watch} from 'vue'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/vue-query'
 import {createAgent, getAgents, updateAgent, type Agent} from '../../api/agents'
 import {ApiError} from '../../api/request'
+import {agentFreshness, formatAgentLastUpdate} from '../../utils/agentStatus'
 
 const queryClient = useQueryClient()
 const {data: agents, error: loadError, isPending: isLoading} = useQuery({
@@ -95,7 +96,14 @@ function errorMessage(error: unknown) {
         :class="{active: selectedId === agent.id}"
         @click="selectAgent(agent)"
       >
-        <span class="item-name">{{ agent.name }}</span>
+        <span class="item-name">
+          <span
+            class="badge"
+            :class="agentFreshness(agent.last_response)"
+            :title="formatAgentLastUpdate(agent.last_response)"
+          />
+          {{ agent.name }}
+        </span>
         <span class="item-meta">{{ agent.host }}</span>
       </button>
     </aside>
@@ -165,9 +173,34 @@ function errorMessage(error: unknown) {
   gap: 2px;
 }
 
+.item-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .item-meta {
   color: var(--text);
   font-size: 12px;
+}
+
+.badge {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.badge.green {
+  background: #27ae60;
+}
+
+.badge.orange {
+  background: #e67e22;
+}
+
+.badge.red {
+  background: #c0392b;
 }
 
 .item.active,

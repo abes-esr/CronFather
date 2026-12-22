@@ -11,6 +11,7 @@ export async function getAgents(): Promise<AgentListItem[]> {
             agents.name,
             agents.host,
             agents.last_update,
+            agents.last_response,
             COUNT(jobs.id)::int AS job_count
         FROM agents
         LEFT JOIN jobs ON jobs.agent_id = agents.id
@@ -18,7 +19,8 @@ export async function getAgents(): Promise<AgentListItem[]> {
             agents.id,
             agents.name,
             agents.host,
-            agents.last_update
+            agents.last_update,
+            agents.last_response
         ORDER BY agents.name ASC;
     `;
     return rows.map(row => ({...row, job_count: Number(row.job_count)}));
@@ -31,6 +33,7 @@ export async function getAgentDetails(id: number): Promise<AgentListItem | null>
             agents.name,
             agents.host,
             agents.last_update,
+            agents.last_response,
             COUNT(jobs.id)::int AS job_count
         FROM agents
         LEFT JOIN jobs ON jobs.agent_id = agents.id
@@ -39,7 +42,8 @@ export async function getAgentDetails(id: number): Promise<AgentListItem | null>
             agents.id,
             agents.name,
             agents.host,
-            agents.last_update;
+            agents.last_update,
+            agents.last_response;
     `;
     if (!row) {
         return null;
@@ -140,6 +144,19 @@ export async function deleteAgent(id: number): Promise<Agent | null> {
     return existing;
 }
 
+export async function recordAgentResponse(host: string): Promise<Agent | null> {
+    const [agent] = await db<Agent[]>`
+        UPDATE agents
+        SET last_response = NOW()
+        WHERE host = ${host}
+        RETURNING *;
+    `;
+    if (agent) {
+        setCachedAgent(agent);
+    }
+    return agent ?? null;
+}
+
 
 // Types
 export interface Agent {
@@ -147,6 +164,7 @@ export interface Agent {
     name: string;
     host: string;
     last_update: Date | null;
+    last_response: Date | null;
 };
 
 export interface AgentListItem extends Agent {

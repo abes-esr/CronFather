@@ -168,14 +168,14 @@ function errorMessage(error: unknown) {
             </div>
             <div class="group">
               <div class="field">
-                <span class="label">Dernière MAJ</span>
+                <span class="label">Dernière réponse</span>
                 <span class="freshness">
                   <span
                     class="badge"
-                    :class="agentFreshness(agent.last_update)"
-                    :title="formatAgentLastUpdate(agent.last_update)"
+                    :class="agentFreshness(agent.last_response)"
+                    :title="formatAgentLastUpdate(agent.last_response)"
                   />
-                  {{ formatAgentLastUpdate(agent.last_update) }}
+                  {{ formatAgentLastUpdate(agent.last_response) }}
                 </span>
               </div>
             </div>

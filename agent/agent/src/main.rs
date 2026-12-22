@@ -1,6 +1,7 @@
 mod config;
 mod crontab;
 mod docker;
+mod realtime;
 
 use config::Config;
 use cronfather_client::{Client, RegisterJob};
@@ -27,6 +28,16 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         interval_secs = config.crontab_sync_interval.as_secs(),
         "starting crontab sync loop"
     );
+
+    if let Err(error) = client.register(&config.name).await {
+        tracing::warn!(%error, "initial register failed");
+    }
+
+    let master_url = config.master_url.clone();
+    let host = config.host.clone();
+    tokio::spawn(async move {
+        realtime::maintain_connection(&master_url, &host).await;
+    });
 
     loop {
         if let Err(error) = sync_once(&config, &client).await {

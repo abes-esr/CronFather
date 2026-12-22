@@ -54,8 +54,8 @@ const columns = columnHelper.columns([
     filterFn: filterFn_greaterThanOrEqualTo,
     sortFn: sortFn_basic,
   }),
-  columnHelper.accessor('last_update', {
-    header: 'Dernière MAJ',
+  columnHelper.accessor('last_response', {
+    header: 'Dernière réponse',
     filterFn: filterFnFreshness,
     sortFn: sortFn_datetime,
   }),
@@ -73,7 +73,7 @@ const table = useTable({
   columns,
   data,
   initialState: {
-    sorting: [{id: 'last_update', desc: true}],
+    sorting: [{id: 'last_response', desc: true}],
   },
 })
 
@@ -133,7 +133,7 @@ function errorMessage(error: unknown) {
                   <span class="dir">{{ sortMark(header) }}</span>
                 </button>
                 <select
-                  v-if="header.column.id === 'last_update'"
+                  v-if="header.column.id === 'last_response'"
                   :value="String(header.column.getFilterValue() ?? '')"
                   @change="onSelectFilter(header, $event)"
                   @click.stop
@@ -179,15 +179,15 @@ function errorMessage(error: unknown) {
                 {{ row.original.name }}
               </RouterLink>
               <span
-                v-else-if="cell.column.id === 'last_update'"
+                v-else-if="cell.column.id === 'last_response'"
                 class="freshness"
               >
                 <span
                   class="badge"
-                  :class="agentFreshness(row.original.last_update)"
-                  :title="formatAgentLastUpdate(row.original.last_update)"
+                  :class="agentFreshness(row.original.last_response)"
+                  :title="formatAgentLastUpdate(row.original.last_response)"
                 />
-                {{ formatAgentLastUpdate(row.original.last_update) }}
+                {{ formatAgentLastUpdate(row.original.last_response) }}
               </span>
               <FlexRender v-else :cell="cell"/>
             </td>

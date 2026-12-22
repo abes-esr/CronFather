@@ -40,6 +40,7 @@ export interface Agent {
   name: string
   host: string
   last_update: string | null
+  last_response: string | null
 }
 
 export interface AgentListItem extends Agent {

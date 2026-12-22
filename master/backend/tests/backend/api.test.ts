@@ -292,8 +292,8 @@ describe("+ API routes tests", () => {
 
                 const agents = await res.json();
                 expect(agents).toEqual([
-                    {id: 1, name: "Agent 1", host: "agent-1.local", last_update: null, job_count: 1},
-                    {id: 2, name: "Agent 2", host: "agent-2.local", last_update: null, job_count: 0},
+                    {id: 1, name: "Agent 1", host: "agent-1.local", last_update: null, last_response: null, job_count: 1},
+                    {id: 2, name: "Agent 2", host: "agent-2.local", last_update: null, last_response: null, job_count: 0},
                 ]);
                 expect(AGENTS["agent-1.local"]?.id).toBe(1);
                 expect(AGENTS["agent-2.local"]?.id).toBe(2);
@@ -309,6 +309,7 @@ describe("+ API routes tests", () => {
                     name: "Agent 1",
                     host: "agent-1.local",
                     last_update: null,
+                    last_response: null,
                     job_count: 1,
                 });
             });
@@ -374,12 +375,14 @@ describe("+ API routes tests", () => {
                     name: string;
                     host: string;
                     last_update: string | null;
+                    last_response: string | null;
                 };
                 expect(agent).toEqual({
                     id: expect.any(Number),
                     name: "Registered",
                     host: "agent-register.local",
                     last_update: expect.any(String),
+                    last_response: null,
                 });
                 expect(AGENTS["agent-register.local"]?.name).toBe("Registered");
             });
@@ -423,12 +426,14 @@ describe("+ API routes tests", () => {
                     name: string;
                     host: string;
                     last_update: string | null;
+                    last_response: string | null;
                 };
                 expect(agent).toEqual({
                     id: expect.any(Number),
                     name: "Agent 3",
                     host: "agent-3.local",
                     last_update: null,
+                    last_response: null,
                 });
 
                 const list = await fetch(`${API_URL}/api/v1/agents`);
@@ -481,6 +486,7 @@ describe("+ API routes tests", () => {
                     name: "Agent 2 Updated",
                     host: "agent-2-updated.local",
                     last_update: null,
+                    last_response: null,
                 });
                 expect(AGENTS["agent-2.local"]).toBeUndefined();
                 expect(AGENTS["agent-2-updated.local"]?.name).toBe("Agent 2 Updated");
