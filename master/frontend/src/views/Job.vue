@@ -17,12 +17,13 @@ import {
   useTable,
   type Header,
 } from '@tanstack/vue-table'
-import {getJob, getJobExecutions} from '../api/jobs'
+import {getJob, getJobExecutions, getJobFile, type JobFileKind} from '../api/jobs'
 import type {Execution} from '../api/executions'
 import {ApiError} from '../api/request'
 import {formatDateTime} from '../utils/agentStatus'
 import {formatNextExecutionHover} from '../utils/formatNextExecution'
 import ApplicationBadge from '../components/ApplicationBadge.vue'
+import FilePreview from '../components/FilePreview.vue'
 import logo from '../assets/icon.png'
 
 const JOB_STATUSES = [
@@ -101,24 +102,57 @@ const table = useTable({
   },
 })
 
-const copiedPath = ref('')
-let copiedTimer: ReturnType<typeof setTimeout> | undefined
+const fileViewer = ref<{
+  path: string
+  loading: boolean
+  error: string | null
+  content: string | null
+} | null>(null)
+let fileRequest = 0
 
-async function copyPath(path: string) {
+async function openJobFile(path: string, query: {kind: JobFileKind} | {path: string}) {
+  if (!jobId.value) {
+    return
+  }
+  const request = ++fileRequest
+  fileViewer.value = {path, loading: true, error: null, content: null}
   try {
-    await navigator.clipboard.writeText(path)
-    copiedPath.value = path
-    clearTimeout(copiedTimer)
-    copiedTimer = setTimeout(() => {
-      copiedPath.value = ''
-    }, 1500)
-  } catch {
-    copiedPath.value = ''
+    const result = await getJobFile(jobId.value, query)
+    if (request !== fileRequest) {
+      return
+    }
+    if (!result.ok) {
+      fileViewer.value = {path: result.path || path, loading: false, error: result.error, content: null}
+      return
+    }
+    fileViewer.value = {path: result.path, loading: false, error: null, content: result.content}
+  } catch (error) {
+    if (request !== fileRequest) {
+      return
+    }
+    fileViewer.value = {path, loading: false, error: errorMessage(error), content: null}
   }
 }
 
+async function copyFileContent() {
+  const content = fileViewer.value?.content
+  if (!content) {
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(content)
+  } catch {
+    // ignore clipboard failures
+  }
+}
+
+function closeFileViewer() {
+  fileRequest += 1
+  fileViewer.value = null
+}
+
 onUnmounted(() => {
-  clearTimeout(copiedTimer)
+  fileRequest += 1
 })
 
 function statusLabel(status: string) {
@@ -232,9 +266,9 @@ function errorMessage(error: unknown) {
                 v-if="job.logfile"
                 type="button"
                 class="copy"
-                @click="copyPath(job.logfile)"
+                @click="openJobFile(job.logfile, {kind: 'logfile'})"
               >
-                {{ copiedPath === job.logfile ? 'Copié' : job.logfile }}
+                {{ job.logfile }}
               </button>
               <span v-else>—</span>
             </div>
@@ -244,9 +278,9 @@ function errorMessage(error: unknown) {
                 v-if="job.errorfile"
                 type="button"
                 class="copy"
-                @click="copyPath(job.errorfile)"
+                @click="openJobFile(job.errorfile, {kind: 'errorfile'})"
               >
-                {{ copiedPath === job.errorfile ? 'Copié' : job.errorfile }}
+                {{ job.errorfile }}
               </button>
               <span v-else>—</span>
             </div>
@@ -256,9 +290,9 @@ function errorMessage(error: unknown) {
                 v-if="job.supervision_file"
                 type="button"
                 class="copy"
-                @click="copyPath(job.supervision_file)"
+                @click="openJobFile(job.supervision_file, {kind: 'supervision_file'})"
               >
-                {{ copiedPath === job.supervision_file ? 'Copié' : job.supervision_file }}
+                {{ job.supervision_file }}
               </button>
               <span v-else>—</span>
             </div>
@@ -332,6 +366,15 @@ function errorMessage(error: unknown) {
         </div>
       </section>
     </template>
+    <FilePreview
+      v-if="fileViewer"
+      :path="fileViewer.path"
+      :loading="fileViewer.loading"
+      :error="fileViewer.error"
+      :content="fileViewer.content"
+      @close="closeFileViewer"
+      @copy="copyFileContent"
+    />
   </div>
 </template>
 

@@ -1,7 +1,10 @@
+use std::io::SeekFrom;
+use std::path::Path;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
+use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::header::HeaderValue;
 use tokio_tungstenite::tungstenite::Message;
@@ -9,6 +12,9 @@ use tokio_tungstenite::connect_async;
 use url::Url;
 
 const RECONNECT_DELAY: Duration = Duration::from_secs(5);
+const FILE_TAIL_MAX_BYTES: u64 = 256 * 1024;
+const DEFAULT_TAIL_LINES: usize = 200;
+const MAX_TAIL_LINES: usize = 2000;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RealtimeError {
@@ -52,6 +58,13 @@ pub fn parse_event(text: &str) -> Option<(Option<u64>, String, Vec<Value>)> {
     let values: Vec<Value> = serde_json::from_str(&rest[json_start..]).ok()?;
     let event = values.first()?.as_str()?.to_string();
     Some((ack, event, values[1..].to_vec()))
+}
+
+pub fn subscribe_packets(host: &str) -> Result<Vec<String>, RealtimeError> {
+    Ok(vec![format!(
+        "42{}",
+        serde_json::to_string(&json!(["subscribe", host]))?
+    )])
 }
 
 pub fn pong_packets(host: &str, ack: Option<u64>) -> Result<Vec<String>, RealtimeError> {
@@ -107,7 +120,7 @@ async fn run_session(master_url: &str, host: &str) -> Result<(), RealtimeError> 
                     }
                     continue;
                 }
-                let outgoing = handle_packet(&text, host)?;
+                let outgoing = handle_packet(&text, host).await?;
                 for packet in outgoing {
                     ws.send(Message::Text(packet.into())).await?;
                 }
@@ -123,17 +136,115 @@ async fn run_session(master_url: &str, host: &str) -> Result<(), RealtimeError> 
     Ok(())
 }
 
-fn handle_packet(text: &str, host: &str) -> Result<Vec<String>, RealtimeError> {
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum FileReadError {
+    #[error("Fichier introuvable")]
+    NotFound,
+    #[error("Fichier inaccessible")]
+    Inaccessible,
+    #[error("Ce chemin n'est pas un fichier")]
+    NotAFile,
+    #[error("Chemin invalide")]
+    Invalid,
+}
+
+pub async fn read_tail(path: &str, max_lines: usize) -> Result<String, FileReadError> {
+    if path.is_empty() || path.contains('\0') {
+        return Err(FileReadError::Invalid);
+    }
+    let path = Path::new(path);
+    let meta = tokio::fs::metadata(path).await.map_err(map_io_error)?;
+    if meta.is_dir() {
+        return Err(FileReadError::NotAFile);
+    }
+
+    let mut file = tokio::fs::File::open(path)
+        .await
+        .map_err(map_io_error)?;
+    let file_len = meta.len();
+    let read_from = file_len.saturating_sub(FILE_TAIL_MAX_BYTES);
+    if read_from > 0 {
+        file.seek(SeekFrom::Start(read_from))
+            .await
+            .map_err(map_io_error)?;
+    }
+
+    let mut buf = Vec::new();
+    file.read_to_end(&mut buf).await.map_err(map_io_error)?;
+    let text = String::from_utf8_lossy(&buf);
+    let content = if read_from > 0 {
+        text.split_once('\n').map(|(_, rest)| rest).unwrap_or(&text)
+    } else {
+        &text
+    };
+    let lines: Vec<&str> = content.lines().collect();
+    let take = max_lines.clamp(1, MAX_TAIL_LINES);
+    let start = lines.len().saturating_sub(take);
+    Ok(lines[start..].join("\n"))
+}
+
+fn map_io_error(error: std::io::Error) -> FileReadError {
+    match error.kind() {
+        std::io::ErrorKind::NotFound => FileReadError::NotFound,
+        std::io::ErrorKind::PermissionDenied => FileReadError::Inaccessible,
+        _ => FileReadError::Inaccessible,
+    }
+}
+
+fn ack_packet(id: u64, payload: &Value) -> Result<String, RealtimeError> {
+    Ok(format!(
+        "43{id}{}",
+        serde_json::to_string(&json!([payload]))?
+    ))
+}
+
+fn file_result_packets(
+    payload: Value,
+    ack: Option<u64>,
+) -> Result<Vec<String>, RealtimeError> {
+    let mut packets = vec![format!(
+        "42{}",
+        serde_json::to_string(&json!(["file_content", payload]))?
+    )];
+    if let Some(id) = ack {
+        packets.push(ack_packet(id, &payload)?);
+    }
+    Ok(packets)
+}
+
+async fn handle_packet(text: &str, host: &str) -> Result<Vec<String>, RealtimeError> {
     if text == "2" {
         return Ok(vec!["3".to_string()]);
     }
     if let Some(error) = text.strip_prefix("44") {
         return Err(RealtimeError::Connect(error.to_string()));
     }
-    if let Some((ack, event, _)) = parse_event(text) {
+    if text == "40" || text.starts_with("40{") {
+        tracing::info!(host, "socket.io connected, subscribing to host room");
+        return subscribe_packets(host);
+    }
+    if let Some((ack, event, data)) = parse_event(text) {
         if event == "ping" {
             tracing::info!("received ping");
             return pong_packets(host, ack);
+        }
+        if event == "read_file" {
+            let req = data.first().cloned().unwrap_or_else(|| json!({}));
+            let path = req
+                .get("path")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let lines = req
+                .get("lines")
+                .and_then(Value::as_u64)
+                .unwrap_or(DEFAULT_TAIL_LINES as u64) as usize;
+            tracing::info!(path, lines, "reading file tail");
+            let payload = match read_tail(&path, lines).await {
+                Ok(content) => json!({"ok": true, "path": path, "content": content}),
+                Err(error) => json!({"ok": false, "path": path, "error": error.to_string()}),
+            };
+            return file_result_packets(payload, ack);
         }
     }
     Ok(vec![])
@@ -167,6 +278,14 @@ mod tests {
     }
 
     #[test]
+    fn subscribe_packet_uses_host_as_room() {
+        assert_eq!(
+            subscribe_packets("simon-local").unwrap(),
+            [r#"42["subscribe","simon-local"]"#]
+        );
+    }
+
+    #[test]
     fn pong_packets_include_host_and_optional_ack() {
         let packets = pong_packets("agent-1.local", None).unwrap();
         assert_eq!(packets, [r#"42["pong",{"host":"agent-1.local"}]"#]);
@@ -176,5 +295,25 @@ mod tests {
             packets[1],
             r#"433[{"host":"agent-1.local"}]"#
         );
+    }
+
+    #[tokio::test]
+    async fn tail_returns_last_lines() {
+        let path = std::env::temp_dir().join(format!(
+            "cronfather-tail-{}.log",
+            std::process::id()
+        ));
+        tokio::fs::write(&path, "a\nb\nc\nd\n").await.unwrap();
+        let content = read_tail(path.to_str().unwrap(), 2).await.unwrap();
+        assert_eq!(content, "c\nd");
+        tokio::fs::remove_file(&path).await.ok();
+    }
+
+    #[tokio::test]
+    async fn tail_missing_file_is_not_found() {
+        let error = read_tail("/no/such/cronfather-file.log", 10)
+            .await
+            .unwrap_err();
+        assert_eq!(error, FileReadError::NotFound);
     }
 }

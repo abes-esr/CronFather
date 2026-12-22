@@ -653,6 +653,46 @@ describe("+ API routes tests", () => {
             });
         });
 
+        describe("GET /api/v1/jobs/:id/file", () => {
+            test("Returns offline when the agent is not connected", async () => {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/file?kind=supervision_file`);
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual({
+                    ok: false,
+                    path: "/tmp/gamma.sup",
+                    error: "Agent hors ligne",
+                });
+            });
+
+            test("Accepts a path that belongs to the job", async () => {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/file?path=${encodeURIComponent("/tmp/gamma.sup")}`);
+                expect(res.status).toBe(200);
+                expect(await res.json()).toEqual({
+                    ok: false,
+                    path: "/tmp/gamma.sup",
+                    error: "Agent hors ligne",
+                });
+            });
+
+            test("Rejects a path that does not belong to the job", async () => {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/file?path=/etc/passwd`);
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("File not allowed");
+            });
+
+            test("Rejects a kind that is not set on the job", async () => {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/file?kind=logfile`);
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("File not set");
+            });
+
+            test("Rejects a missing kind and path", async () => {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/file`);
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Invalid file");
+            });
+        });
+
         describe("GET /api/v1/jobs/:id/executions", () => {
             test("Returns seeded executions for the job", async () => {
                 const res = await fetch(`${API_URL}/api/v1/jobs/1/executions`);

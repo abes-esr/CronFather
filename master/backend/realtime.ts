@@ -37,8 +37,75 @@ export function getIo() {
     return io;
 }
 
+export function agentRoom(host: string) {
+    return host;
+}
+
+export function emitToAgent(host: string, event: string, ...args: unknown[]) {
+    io?.to(agentRoom(host)).emit(event, ...args);
+}
+
+export const AGENT_FILE_TAIL_LINES = 200;
+export const AGENT_FILE_TIMEOUT_MS = 10_000;
+
+export type AgentFileResult =
+    | {ok: true; path: string; content: string}
+    | {ok: false; path: string; error: string};
+
+function parseFileResult(path: string, raw: unknown): AgentFileResult {
+    if (!raw || typeof raw !== "object") {
+        return {ok: false, path, error: "Réponse invalide"};
+    }
+    const value = raw as {ok?: unknown; content?: unknown; error?: unknown; path?: unknown};
+    const resultPath = typeof value.path === "string" && value.path ? value.path : path;
+    if (value.ok === true && typeof value.content === "string") {
+        return {ok: true, path: resultPath, content: value.content};
+    }
+    const error = typeof value.error === "string" && value.error.trim()
+        ? value.error
+        : "Lecture impossible";
+    return {ok: false, path: resultPath, error};
+}
+
+export async function requestAgentFile(
+    host: string,
+    path: string,
+    lines = AGENT_FILE_TAIL_LINES,
+): Promise<AgentFileResult> {
+    if (!io) {
+        return {ok: false, path, error: "Agent hors ligne"};
+    }
+
+    const sockets = await io.in(agentRoom(host)).fetchSockets();
+    if (sockets.length === 0) {
+        return {ok: false, path, error: "Agent hors ligne"};
+    }
+
+    return await new Promise(resolve => {
+        io!.timeout(AGENT_FILE_TIMEOUT_MS).to(agentRoom(host)).emit(
+            "read_file",
+            {path, lines},
+            (error: Error | null, responses?: unknown[]) => {
+                if (error || !responses?.length) {
+                    resolve({
+                        ok: false,
+                        path,
+                        error: error ? "L'agent ne répond pas" : "Agent hors ligne",
+                    });
+                    return;
+                }
+                resolve(parseFileResult(path, responses[0]));
+            },
+        );
+    });
+}
+
 export function pingConnectedAgents() {
     io?.emit("ping");
+}
+
+function joinAgentRoom(socket: Socket, host: string) {
+    void socket.join(agentRoom(host));
 }
 
 export function startRealtime() {
@@ -69,6 +136,15 @@ export function startRealtime() {
 
     io.on("connection", socket => {
         const host = String(socket.data.host ?? "");
+        joinAgentRoom(socket, host);
+
+        socket.on("subscribe", (requested?: unknown) => {
+            const room = typeof requested === "string" ? requested.trim() : host;
+            if (room !== host) {
+                return;
+            }
+            joinAgentRoom(socket, host);
+        });
         socket.on("pong", () => {
             void recordAgentResponse(host);
         });

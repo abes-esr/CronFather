@@ -3,7 +3,7 @@ import {setupTestDatabase, teardownTestDatabase} from "../scripts/testDatabase";
 import {afterAll, beforeAll, describe, expect, test} from "bun:test";
 import {io as ioc} from "socket.io-client";
 import {initCache} from "@/cache";
-import {pingConnectedAgents, SOCKET_IO_PATH} from "@/realtime";
+import {agentRoom, emitToAgent, getIo, pingConnectedAgents, SOCKET_IO_PATH} from "@/realtime";
 import {recordAgentResponse} from "@/api/agents";
 
 
@@ -20,7 +20,12 @@ async function waitFor(check: () => Promise<boolean>, timeoutMs = 4000) {
     throw new Error("Timed out waiting for condition");
 }
 
-function connectAgent(host: string) {
+function connectAgent(
+    host: string,
+    options?: {
+        onReadFile?: (payload: {path: string}) => {ok: boolean; content?: string; error?: string};
+    },
+) {
     return new Promise<ReturnType<typeof ioc>>((resolve, reject) => {
         const socket = ioc(API_URL, {
             path: SOCKET_IO_PATH,
@@ -33,7 +38,21 @@ function connectAgent(host: string) {
         socket.on("ping", () => {
             socket.emit("pong", {host});
         });
-        socket.once("connect", () => resolve(socket));
+        if (options?.onReadFile) {
+            socket.on("read_file", (payload: {path: string}, ack?: (result: unknown) => void) => {
+                const result = options.onReadFile!(payload);
+                ack?.({
+                    ok: result.ok,
+                    path: payload.path,
+                    content: result.content,
+                    error: result.error,
+                });
+            });
+        }
+        socket.once("connect", () => {
+            socket.emit("subscribe", host);
+            resolve(socket);
+        });
         socket.once("connect_error", error => {
             socket.close();
             reject(error);
@@ -97,6 +116,76 @@ describe("+ Socket.IO agent ping", () => {
         pingConnectedAgents();
 
         await waitFor(async () => (await agentLastResponse(agent.id)) !== null);
+        socket.close();
+    });
+
+    test("Subscribes each agent to a room named after its host", async () => {
+        const socket = await connectAgent("agent-1.local");
+        await waitFor(async () => {
+            const members = await getIo()?.in(agentRoom("agent-1.local")).fetchSockets();
+            return (members?.length ?? 0) >= 1;
+        });
+        socket.close();
+    });
+
+    test("emitToAgent only reaches that host room", async () => {
+        const created = await fetch(`${API_URL}/api/v1/agents`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({name: "Target Agent", host: "target-agent.local"}),
+        });
+        expect(created.status).toBe(201);
+        const target = await created.json() as {id: number};
+
+        const other = await connectAgent("agent-1.local");
+        const socket = await connectAgent("target-agent.local");
+        await waitFor(async () => (await agentLastResponse(target.id)) !== null);
+        await waitFor(async () => (await agentLastResponse(1)) !== null);
+
+        const targetBefore = await agentLastResponse(target.id);
+        const otherBefore = await agentLastResponse(1);
+        await Bun.sleep(50);
+        emitToAgent("target-agent.local", "ping");
+
+        await waitFor(async () => (await agentLastResponse(target.id)) !== targetBefore);
+        expect(await agentLastResponse(1)).toBe(otherBefore);
+
+        other.close();
+        socket.close();
+    });
+
+    test("Reads a job file from the targeted agent", async () => {
+        const socket = await connectAgent("agent-1.local", {
+            onReadFile: payload => {
+                if (payload.path === "/tmp/gamma.sup") {
+                    return {ok: true, content: "alive"};
+                }
+                return {ok: false, error: "Fichier introuvable"};
+            },
+        });
+
+        const res = await fetch(`${API_URL}/api/v1/jobs/1/file?kind=supervision_file`);
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({
+            ok: true,
+            path: "/tmp/gamma.sup",
+            content: "alive",
+        });
+        socket.close();
+    });
+
+    test("Returns the agent error when the file cannot be read", async () => {
+        const socket = await connectAgent("agent-1.local", {
+            onReadFile: () => ({ok: false, error: "Fichier introuvable"}),
+        });
+
+        const res = await fetch(`${API_URL}/api/v1/jobs/1/file?kind=supervision_file`);
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({
+            ok: false,
+            path: "/tmp/gamma.sup",
+            error: "Fichier introuvable",
+        });
         socket.close();
     });
 });

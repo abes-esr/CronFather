@@ -5,10 +5,10 @@ import packageFile from "./package.json";
 
 // API
 import {createApplication, deleteApplication, getApplication, getApplicationDetails, getApplications, updateApplication} from "./api/applications";
-import {deleteJob, getJob, getJobDetails, getJobs, getJobsByAgentId, getJobsByApplicationId, parseJobPayload, parseJobRegisterPayload, parseJobSettingsPayload, registerJob, updateJob, updateJobSettings, upsertJob} from "./api/jobs";
+import {deleteJob, getJob, getJobDetails, getJobs, getJobsByAgentId, getJobsByApplicationId, parseJobPayload, parseJobRegisterPayload, parseJobSettingsPayload, registerJob, resolveJobFilePath, updateJob, updateJobSettings, upsertJob} from "./api/jobs";
 import {createAgent, deleteAgent, getAgentDetails, getAgents, registerAgent, updateAgent} from "./api/agents";
 import {addCorsToRoutes, CORS_HEADERS, withCors} from "./api/cors";
-import {isSocketIoPath, startRealtime, stopRealtime} from "./realtime";
+import {isSocketIoPath, requestAgentFile, startRealtime, stopRealtime} from "./realtime";
 import {servePublicFile} from "./static";
 import {
     assertJobOwnedByAgent,
@@ -441,6 +441,40 @@ export async function startServer() {
                             return new Response("Job not found", {status: 404});
                         }
                         return Response.json(job, {status: 200});
+                    }
+                },
+                "/api/v1/jobs/:id/file": {
+                    GET: async req => {
+                        const id = Number(req.params.id);
+                        if (!Number.isInteger(id) || id < 1) {
+                            return new Response("Invalid id", {status: 400});
+                        }
+                        const job = await getJob(id);
+                        if (!job) {
+                            return new Response("Job not found", {status: 404});
+                        }
+                        const url = new URL(req.url);
+                        const kind = url.searchParams.get("kind");
+                        const requestedPath = url.searchParams.get("path");
+                        if (!kind && !requestedPath) {
+                            return new Response("Invalid file", {status: 400});
+                        }
+                        const path = resolveJobFilePath(job, kind, requestedPath);
+                        if (!path) {
+                            return new Response(
+                                requestedPath ? "File not allowed" : "File not set",
+                                {status: 400},
+                            );
+                        }
+                        const agent = await getAgentDetails(job.agent_id);
+                        if (!agent) {
+                            return Response.json(
+                                {ok: false, path, error: "Agent introuvable"},
+                                {status: 200},
+                            );
+                        }
+                        const result = await requestAgentFile(agent.host, path);
+                        return Response.json(result, {status: 200});
                     }
                 },
                 "/api/v1/jobs/:id/settings": {

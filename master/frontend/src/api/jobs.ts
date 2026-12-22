@@ -36,6 +36,17 @@ export function getJobExecutions(id: number) {
   return apiRequest<Execution[]>(`/api/v1/jobs/${id}/executions`)
 }
 
+export type JobFileKind = 'logfile' | 'errorfile' | 'supervision_file'
+
+export type JobFileResponse =
+  | {ok: true; path: string; content: string}
+  | {ok: false; path: string; error: string}
+
+export function getJobFile(id: number, query: {kind: JobFileKind} | {path: string}) {
+  const params = new URLSearchParams('kind' in query ? {kind: query.kind} : {path: query.path})
+  return apiRequest<JobFileResponse>(`/api/v1/jobs/${id}/file?${params}`)
+}
+
 
 export interface Job {
   id: number

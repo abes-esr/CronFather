@@ -388,6 +388,34 @@ export interface JobDetails extends JobListItem {
     agent_name: string | null;
 };
 
+export function resolveJobFilePath(
+    job: Job,
+    kind?: string | null,
+    path?: string | null,
+): string | null {
+    const logfile = job.logfile?.trim() || null;
+    const errorfile = job.errorfile?.trim() || null;
+    const supervision = job.supervision_file?.trim() || null;
+    const allowed = [logfile, errorfile, supervision].filter((value): value is string => Boolean(value));
+
+    const requested = path?.trim() ?? "";
+    if (requested) {
+        return allowed.includes(requested) ? requested : null;
+    }
+
+    switch (kind?.trim()) {
+        case "logfile":
+            return logfile;
+        case "errorfile":
+            return errorfile;
+        case "supervision":
+        case "supervision_file":
+            return supervision;
+        default:
+            return null;
+    }
+}
+
 export type JobSettingsInput = {
     display_name: string;
     description: string | null;
