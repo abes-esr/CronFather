@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/vue-query'
+import {toast} from 'vue-sonner'
 import {
   createApplication,
   getApplications,
@@ -66,9 +67,13 @@ const saveMutation = useMutation({
     return createApplication(trimmedName, nextColor)
   },
   onSuccess: async app => {
+    toast.success(selectedId.value === 'new' ? 'Application créée' : 'Application enregistrée')
     await queryClient.invalidateQueries({queryKey: ['applications']})
     selectedId.value = app.id
     fillForm(app)
+  },
+  onError: error => {
+    toast.error(errorMessage(error))
   },
 })
 

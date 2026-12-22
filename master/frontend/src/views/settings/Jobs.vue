@@ -3,6 +3,7 @@ import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/vue-query'
 import {getAgentJobs, getAgents, type AgentListItem} from '../../api/agents'
 import {getApplications} from '../../api/applications'
+import {toast} from 'vue-sonner'
 import {deleteJob, updateJob, type Job, type JobListItem} from '../../api/jobs'
 import {ApiError} from '../../api/request'
 
@@ -143,10 +144,14 @@ const saveMutation = useMutation({
     )
   },
   onSuccess: async job => {
+    toast.success('Job enregistré')
     await queryClient.invalidateQueries({queryKey: ['jobs']})
     await queryClient.invalidateQueries({queryKey: ['agents', selectedAgentId.value, 'jobs']})
     selectedId.value = job.id
     fillForm(job)
+  },
+  onError: error => {
+    toast.error(errorMessage(error))
   },
 })
 
@@ -158,6 +163,7 @@ const deleteMutation = useMutation({
     return deleteJob(selectedId.value)
   },
   onSuccess: async () => {
+    toast.success('Job supprimé')
     confirmOpen.value = false
     selectedId.value = null
     fillForm(null)
@@ -167,6 +173,9 @@ const deleteMutation = useMutation({
       queryClient.invalidateQueries({queryKey: ['executions']}),
       queryClient.invalidateQueries({queryKey: ['applications']}),
     ])
+  },
+  onError: error => {
+    toast.error(errorMessage(error))
   },
 })
 

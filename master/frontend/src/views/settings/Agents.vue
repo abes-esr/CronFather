@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/vue-query'
+import {toast} from 'vue-sonner'
 import {createAgent, getAgents, updateAgent, type Agent} from '../../api/agents'
 import {ApiError} from '../../api/request'
 import {agentFreshness, formatAgentLastUpdate} from '../../utils/agentStatus'
@@ -57,9 +58,13 @@ const saveMutation = useMutation({
     return createAgent(trimmedName, trimmedHost)
   },
   onSuccess: async agent => {
+    toast.success(selectedId.value === 'new' ? 'Agent créé' : 'Agent enregistré')
     await queryClient.invalidateQueries({queryKey: ['agents']})
     selectedId.value = agent.id
     fillForm(agent)
+  },
+  onError: error => {
+    toast.error(errorMessage(error))
   },
 })
 

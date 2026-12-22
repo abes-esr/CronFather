@@ -16,6 +16,7 @@ import {
   useTable,
   type Header,
 } from '@tanstack/vue-table'
+import {toast} from 'vue-sonner'
 import {fetchAgentJobs, getAgent, getAgentJobs} from '../api/agents'
 import {getApplications} from '../api/applications'
 import type {JobListItem} from '../api/jobs'
@@ -149,9 +150,11 @@ const fetchJobsMutation = useMutation({
   onSuccess: async result => {
     if (!result.ok) {
       fetchError.value = result.error
+      toast.error(`Fetch des jobs : ${result.error}`)
       return
     }
     fetchError.value = ''
+    toast.success('Jobs de l’agent mis à jour')
     await Promise.all([
       queryClient.invalidateQueries({queryKey: ['agents']}),
       queryClient.invalidateQueries({queryKey: ['jobs']}),
@@ -159,6 +162,7 @@ const fetchJobsMutation = useMutation({
   },
   onError: error => {
     fetchError.value = errorMessage(error)
+    toast.error(`Fetch des jobs : ${fetchError.value}`)
   },
 })
 

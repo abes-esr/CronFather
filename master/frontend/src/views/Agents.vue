@@ -19,6 +19,7 @@ import {
   useTable,
   type Header,
 } from '@tanstack/vue-table'
+import {toast} from 'vue-sonner'
 import {getAgents, pingAgent, type AgentListItem} from '../api/agents'
 import {ApiError} from '../api/request'
 import {agentFreshness, formatAgentLastUpdate} from '../utils/agentStatus'
@@ -88,18 +89,27 @@ function errorMessage(error: unknown) {
   return 'Une erreur est survenue'
 }
 
+function agentLabel(id: number) {
+  return agents.value?.find(agent => agent.id === id)?.name ?? 'Agent'
+}
+
 const pingMutation = useMutation({
   mutationFn: pingAgent,
   onSuccess: async (result, id) => {
+    const name = agentLabel(id)
     if (!result.ok) {
       pingErrors.value = {...pingErrors.value, [id]: result.error}
+      toast.error(`Ping de « ${name} » : ${result.error}`)
       return
     }
     pingErrors.value = {...pingErrors.value, [id]: ''}
+    toast.success(`« ${name} » a répondu`)
     await queryClient.invalidateQueries({queryKey: ['agents']})
   },
   onError: (error, id) => {
-    pingErrors.value = {...pingErrors.value, [id]: errorMessage(error)}
+    const message = errorMessage(error)
+    pingErrors.value = {...pingErrors.value, [id]: message}
+    toast.error(`Ping de « ${agentLabel(id)} » : ${message}`)
   },
 })
 
@@ -120,10 +130,16 @@ const pingAllMutation = useMutation({
     }
     pingErrors.value = next
     pingAllError.value = failedPingSummary(next)
+    if (pingAllError.value) {
+      toast.error(pingAllError.value)
+    } else {
+      toast.success('Tous les agents ont répondu')
+    }
     await queryClient.invalidateQueries({queryKey: ['agents']})
   },
   onError: error => {
     pingAllError.value = errorMessage(error)
+    toast.error(pingAllError.value)
   },
 })
 
