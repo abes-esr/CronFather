@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue'
+import {useRouter} from 'vue-router'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/vue-query'
 import {
   constructFilterFn,
@@ -68,6 +69,7 @@ const columns = columnHelper.columns([
 ])
 
 const emptyAgents: AgentListItem[] = []
+const router = useRouter()
 const queryClient = useQueryClient()
 const {data: agents, error: loadError, isPending: isLoading} = useQuery({
   queryKey: ['agents'],
@@ -138,6 +140,10 @@ function failedPingSummary(errors: Record<number, string>) {
 function pingRow(id: number) {
   pingErrors.value = {...pingErrors.value, [id]: ''}
   pingMutation.mutate(id)
+}
+
+function openAgent(id: number) {
+  router.push({name: 'agent', params: {id: String(id)}})
 }
 
 function pingAll() {
@@ -271,11 +277,17 @@ function onSelectFilter(header: Header<typeof features, AgentListItem, unknown>,
           <tr v-if="table.getRowModel().rows.length === 0">
             <td :colspan="columns.length">Aucun agent.</td>
           </tr>
-          <tr v-for="row in table.getRowModel().rows" :key="row.id">
+          <tr
+            v-for="row in table.getRowModel().rows"
+            :key="row.id"
+            class="agent-row"
+            @click="openAgent(row.original.id)"
+          >
             <td
               v-for="cell in row.getAllCells()"
               :key="cell.id"
               :class="{ping: cell.column.id === 'ping'}"
+              @click="cell.column.id === 'ping' ? $event.stopPropagation() : undefined"
             >
               <RouterLink
                 v-if="cell.column.id === 'name'"
@@ -301,7 +313,7 @@ function onSelectFilter(header: Header<typeof features, AgentListItem, unknown>,
                 class="ping-btn"
                 :disabled="isPinging(row.original.id)"
                 :title="pingErrors[row.original.id] || 'Envoyer un ping'"
-                @click="pingRow(row.original.id)"
+                @click.stop="pingRow(row.original.id)"
               >
                 Ping
               </button>
@@ -378,6 +390,10 @@ td.ping {
 
 tbody tr:last-child td {
   border-bottom: none;
+}
+
+.agent-row {
+  cursor: pointer;
 }
 
 tbody tr:hover td {

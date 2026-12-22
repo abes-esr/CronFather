@@ -235,7 +235,14 @@ const fetchJobsTitle = computed(() => fetchError.value || 'Lancer un fetch des j
           <table>
             <thead>
               <tr v-for="group in table.getHeaderGroups()" :key="group.id">
-                <th v-for="header in group.headers" :key="header.id">
+                <th
+                  v-for="header in group.headers"
+                  :key="header.id"
+                  :class="{
+                    crontab: header.column.id === 'crontab',
+                    tag: header.column.id === 'tag_name',
+                  }"
+                >
                   <div class="th">
                     <button
                       type="button"
@@ -270,7 +277,14 @@ const fetchJobsTitle = computed(() => fetchError.value || 'Lancer un fetch des j
                 <td :colspan="columns.length">Aucun job.</td>
               </tr>
               <tr v-for="row in table.getRowModel().rows" :key="row.id">
-                <td v-for="cell in row.getAllCells()" :key="cell.id">
+                <td
+                  v-for="cell in row.getAllCells()"
+                  :key="cell.id"
+                  :class="{
+                    crontab: cell.column.id === 'crontab',
+                    tag: cell.column.id === 'tag_name',
+                  }"
+                >
                   <RouterLink
                     v-if="cell.column.id === 'display_name'"
                     class="job-link"
@@ -511,6 +525,20 @@ th {
   color: var(--text-h);
   font-weight: 500;
   font-size: 14px;
+}
+
+th.crontab,
+td.crontab {
+  width: 1%;
+  white-space: nowrap;
+}
+
+th.tag,
+td.tag {
+  width: 38%;
+  max-width: 38%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 tbody tr:last-child td {
