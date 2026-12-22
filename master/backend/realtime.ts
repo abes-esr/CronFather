@@ -106,6 +106,57 @@ export type AgentPingResult =
     | {ok: true; last_response: Date | null}
     | {ok: false; error: string};
 
+export const AGENT_FETCH_JOBS_TIMEOUT_MS = 30_000;
+
+export type AgentFetchJobsResult =
+    | {ok: true}
+    | {ok: false; error: string};
+
+function parseFetchJobsResult(raw: unknown): AgentFetchJobsResult {
+    if (!raw || typeof raw !== "object") {
+        return {ok: false, error: "Réponse invalide"};
+    }
+    const value = raw as {ok?: unknown; error?: unknown};
+    if (value.ok === true) {
+        return {ok: true};
+    }
+    const error = typeof value.error === "string" && value.error.trim()
+        ? value.error
+        : "Fetch impossible";
+    return {ok: false, error};
+}
+
+export async function fetchAgentJobs(host: string): Promise<AgentFetchJobsResult> {
+    if (!io) {
+        return {ok: false, error: "Agent hors ligne"};
+    }
+
+    const sockets = await io.in(agentRoom(host)).fetchSockets();
+    if (sockets.length === 0) {
+        return {ok: false, error: "Agent hors ligne"};
+    }
+
+    const result = await new Promise<AgentFetchJobsResult>(resolve => {
+        io!.timeout(AGENT_FETCH_JOBS_TIMEOUT_MS).to(agentRoom(host)).emit(
+            "fetch_jobs",
+            (error: Error | null, responses?: unknown[]) => {
+                if (error || !responses?.length) {
+                    resolve({
+                        ok: false,
+                        error: error ? "L'agent ne répond pas" : "Agent hors ligne",
+                    });
+                    return;
+                }
+                resolve(parseFetchJobsResult(responses[0]));
+            },
+        );
+    });
+    if (result.ok) {
+        await recordAgentResponse(host);
+    }
+    return result;
+}
+
 export async function pingAgentHost(host: string): Promise<AgentPingResult> {
     if (!io) {
         return {ok: false, error: "Agent hors ligne"};

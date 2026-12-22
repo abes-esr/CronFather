@@ -101,12 +101,12 @@ pub fn parse_crontab_mixed(source: &str) -> Vec<CronJob> {
     source.lines().filter_map(parse_line_mixed).collect()
 }
 
-pub fn docker_job_tag(image: &str, container_name: &str) -> String {
-    let image = image.trim();
-    if image.is_empty() {
-        container_name.to_string()
+pub fn docker_job_tag(container_name: &str, image: &str) -> String {
+    let name = container_name.trim();
+    if name.is_empty() {
+        image.trim().to_string()
     } else {
-        image.to_string()
+        name.to_string()
     }
 }
 
@@ -408,11 +408,20 @@ mod tests {
         assert_eq!(jobs[0].command, "/scripts/theses-batch-indexation.sh");
         assert_eq!(jobs[0].logfile, None);
         assert_eq!(jobs[0].errorfile, None);
+    }
+
+    #[test]
+    fn docker_job_tag_prefers_container_name() {
         assert_eq!(
-            docker_job_tag("abesesr/theses:main-batch-indexation", "theses-batch-indexation"),
-            "abesesr/theses:main-batch-indexation"
+            docker_job_tag(
+                "theses-batch-indexation",
+                "abesesr/theses:main-batch-indexation",
+            ),
+            "theses-batch-indexation"
         );
-        assert_eq!(docker_job_tag("", "cronfather-mock"), "cronfather-mock");
+        assert_eq!(docker_job_tag("cronfather-mock", "cronfather-mock:latest"), "cronfather-mock");
+        assert_eq!(docker_job_tag("", "abesesr/theses:main-batch-indexation"), "abesesr/theses:main-batch-indexation");
+        assert_eq!(docker_job_tag("  ", "image"), "image");
     }
 
     #[test]

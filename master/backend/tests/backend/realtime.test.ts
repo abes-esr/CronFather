@@ -40,6 +40,10 @@ function connectAgent(
             const ack = args.find(arg => typeof arg === "function") as ((value: unknown) => void) | undefined;
             ack?.({host});
         });
+        socket.on("fetch_jobs", (...args: unknown[]) => {
+            const ack = args.find(arg => typeof arg === "function") as ((value: unknown) => void) | undefined;
+            ack?.({ok: true});
+        });
         if (options?.onReadFile) {
             socket.on("read_file", (payload: {path: string}, ack?: (result: unknown) => void) => {
                 const result = options.onReadFile!(payload);
@@ -183,6 +187,14 @@ describe("+ Socket.IO agent ping", () => {
         const body = await res.json() as {ok: boolean; last_response?: string | null; error?: string};
         expect(body.ok).toBe(true);
         expect(body.last_response).toEqual(expect.any(String));
+        socket.close();
+    });
+
+    test("POST /api/v1/agents/:id/fetch-jobs reaches the agent room", async () => {
+        const socket = await connectAgent("agent-1.local");
+        const res = await fetch(`${API_URL}/api/v1/agents/1/fetch-jobs`, {method: "POST"});
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ok: true});
         socket.close();
     });
 

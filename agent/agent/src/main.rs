@@ -35,15 +35,34 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let master_url = config.master_url.clone();
     let host = config.host.clone();
+    let (fetch_tx, mut fetch_rx) = tokio::sync::mpsc::channel::<realtime::FetchReply>(8);
     tokio::spawn(async move {
-        realtime::maintain_connection(&master_url, &host).await;
+        realtime::maintain_connection(&master_url, &host, Some(fetch_tx)).await;
     });
 
+    if let Err(error) = sync_once(&config, &client).await {
+        tracing::error!(%error, "sync failed");
+    }
+
     loop {
-        if let Err(error) = sync_once(&config, &client).await {
-            tracing::error!(%error, "sync failed");
+        tokio::select! {
+            _ = tokio::time::sleep(config.crontab_sync_interval) => {
+                if let Err(error) = sync_once(&config, &client).await {
+                    tracing::error!(%error, "sync failed");
+                }
+            }
+            reply = fetch_rx.recv() => {
+                let Some(reply) = reply else {
+                    return Ok(());
+                };
+                let result = sync_once(&config, &client)
+                    .await
+                    .map_err(|error| error.to_string());
+                if reply.send(result).is_err() {
+                    tracing::warn!("fetch_jobs reply dropped");
+                }
+            }
         }
-        tokio::time::sleep(config.crontab_sync_interval).await;
     }
 }
 
@@ -104,7 +123,7 @@ async fn sync_container_crontab(
                 count = jobs.len(),
                 "parsed container crontab"
             );
-            let tag = docker_job_tag(&container.image, &container.name);
+            let tag = docker_job_tag(&container.name, &container.image);
             for job in &jobs {
                 register_cron_job(client, job, Some(&tag)).await;
             }

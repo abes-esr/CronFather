@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
 import {useRoute} from 'vue-router'
-import {useQuery} from '@tanstack/vue-query'
+import {useMutation, useQuery, useQueryClient} from '@tanstack/vue-query'
 import {
   constructFilterFn,
   createColumnHelper,
@@ -16,7 +16,7 @@ import {
   useTable,
   type Header,
 } from '@tanstack/vue-table'
-import {getAgent, getAgentJobs} from '../api/agents'
+import {fetchAgentJobs, getAgent, getAgentJobs} from '../api/agents'
 import {getApplications} from '../api/applications'
 import type {JobListItem} from '../api/jobs'
 import {ApiError} from '../api/request'
@@ -78,11 +78,13 @@ const columns = columnHelper.columns([
 ])
 
 const route = useRoute()
+const queryClient = useQueryClient()
 const agentId = computed(() => {
   const id = Number(route.params.id)
   return Number.isInteger(id) && id >= 1 ? id : null
 })
 const agentEnabled = computed(() => agentId.value != null)
+const fetchError = ref('')
 
 const {data: agent, error: agentError, isPending: agentLoading} = useQuery({
   queryKey: ['agents', agentId],
@@ -141,6 +143,38 @@ function errorMessage(error: unknown) {
   }
   return 'Une erreur est survenue'
 }
+
+const fetchJobsMutation = useMutation({
+  mutationFn: fetchAgentJobs,
+  onSuccess: async result => {
+    if (!result.ok) {
+      fetchError.value = result.error
+      return
+    }
+    fetchError.value = ''
+    await Promise.all([
+      queryClient.invalidateQueries({queryKey: ['agents']}),
+      queryClient.invalidateQueries({queryKey: ['jobs']}),
+    ])
+  },
+  onError: error => {
+    fetchError.value = errorMessage(error)
+  },
+})
+
+function fetchJobs() {
+  if (agentId.value == null) {
+    return
+  }
+  fetchError.value = ''
+  fetchJobsMutation.mutate(agentId.value)
+}
+
+function isFetchingJobs() {
+  return fetchJobsMutation.isPending.value
+}
+
+const fetchJobsTitle = computed(() => fetchError.value || 'Lancer un fetch des jobs de cet agent')
 </script>
 
 <template>
@@ -183,7 +217,18 @@ function errorMessage(error: unknown) {
         </div>
       </section>
       <section class="jobs">
-        <h2>Jobs</h2>
+        <div class="jobs-head">
+          <h2>Jobs</h2>
+          <button
+            type="button"
+            class="fetch-btn"
+            :disabled="isFetchingJobs()"
+            :title="fetchJobsTitle"
+            @click="fetchJobs"
+          >
+            Fetch des jobs
+          </button>
+        </div>
         <p v-if="jobsLoading">Chargement…</p>
         <p v-else-if="jobsError" class="error">{{ errorMessage(jobsError) }}</p>
         <div v-else class="table-wrap">
@@ -338,6 +383,39 @@ function errorMessage(error: unknown) {
   flex-direction: column;
   min-width: 0;
   padding: 0 24px 24px;
+}
+
+.jobs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.jobs-head h2 {
+  margin: 0;
+}
+
+.fetch-btn {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.fetch-btn:hover:not(:disabled) {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.fetch-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .host {

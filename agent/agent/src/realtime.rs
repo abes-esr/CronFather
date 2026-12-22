@@ -16,6 +16,9 @@ const FILE_TAIL_MAX_BYTES: u64 = 256 * 1024;
 const DEFAULT_TAIL_LINES: usize = 200;
 const MAX_TAIL_LINES: usize = 2000;
 
+pub type FetchReply = tokio::sync::oneshot::Sender<Result<(), String>>;
+pub type FetchJobsTx = tokio::sync::mpsc::Sender<FetchReply>;
+
 #[derive(Debug, thiserror::Error)]
 pub enum RealtimeError {
     #[error("invalid master url")]
@@ -82,9 +85,9 @@ pub fn pong_packets(host: &str, ack: Option<u64>) -> Result<Vec<String>, Realtim
     Ok(packets)
 }
 
-pub async fn maintain_connection(master_url: &str, host: &str) {
+pub async fn maintain_connection(master_url: &str, host: &str, fetch_tx: Option<FetchJobsTx>) {
     loop {
-        match run_session(master_url, host).await {
+        match run_session(master_url, host, fetch_tx.as_ref()).await {
             Ok(()) => tracing::info!("socket.io session closed"),
             Err(error) => tracing::warn!(%error, "socket.io session failed"),
         }
@@ -92,7 +95,11 @@ pub async fn maintain_connection(master_url: &str, host: &str) {
     }
 }
 
-async fn run_session(master_url: &str, host: &str) -> Result<(), RealtimeError> {
+async fn run_session(
+    master_url: &str,
+    host: &str,
+    fetch_tx: Option<&FetchJobsTx>,
+) -> Result<(), RealtimeError> {
     let url = socket_io_url(master_url)?;
     let mut request = url.into_client_request()?;
     request.headers_mut().insert(
@@ -120,7 +127,7 @@ async fn run_session(master_url: &str, host: &str) -> Result<(), RealtimeError> 
                     }
                     continue;
                 }
-                let outgoing = handle_packet(&text, host).await?;
+                let outgoing = handle_packet(&text, host, fetch_tx).await?;
                 for packet in outgoing {
                     ws.send(Message::Text(packet.into())).await?;
                 }
@@ -191,6 +198,32 @@ fn map_io_error(error: std::io::Error) -> FileReadError {
     }
 }
 
+fn fetch_jobs_packets(payload: &Value, ack: Option<u64>) -> Result<Vec<String>, RealtimeError> {
+    let mut packets = vec![format!(
+        "42{}",
+        serde_json::to_string(&json!(["jobs_fetched", payload]))?
+    )];
+    if let Some(id) = ack {
+        packets.push(ack_packet(id, payload)?);
+    }
+    Ok(packets)
+}
+
+async fn run_fetch_jobs(fetch_tx: Option<&FetchJobsTx>) -> Value {
+    let Some(tx) = fetch_tx else {
+        return json!({"ok": false, "error": "Fetch indisponible"});
+    };
+    let (reply, rx) = tokio::sync::oneshot::channel();
+    if tx.send(reply).await.is_err() {
+        return json!({"ok": false, "error": "Fetch indisponible"});
+    }
+    match rx.await {
+        Ok(Ok(())) => json!({"ok": true}),
+        Ok(Err(error)) => json!({"ok": false, "error": error}),
+        Err(_) => json!({"ok": false, "error": "Fetch interrompu"}),
+    }
+}
+
 fn ack_packet(id: u64, payload: &Value) -> Result<String, RealtimeError> {
     Ok(format!(
         "43{id}{}",
@@ -212,7 +245,11 @@ fn file_result_packets(
     Ok(packets)
 }
 
-async fn handle_packet(text: &str, host: &str) -> Result<Vec<String>, RealtimeError> {
+async fn handle_packet(
+    text: &str,
+    host: &str,
+    fetch_tx: Option<&FetchJobsTx>,
+) -> Result<Vec<String>, RealtimeError> {
     if text == "2" {
         return Ok(vec!["3".to_string()]);
     }
@@ -227,6 +264,11 @@ async fn handle_packet(text: &str, host: &str) -> Result<Vec<String>, RealtimeEr
         if event == "ping" {
             tracing::info!("received ping");
             return pong_packets(host, ack);
+        }
+        if event == "fetch_jobs" {
+            tracing::info!("received fetch_jobs");
+            let payload = run_fetch_jobs(fetch_tx).await;
+            return fetch_jobs_packets(&payload, ack);
         }
         if event == "read_file" {
             let req = data.first().cloned().unwrap_or_else(|| json!({}));
@@ -295,6 +337,36 @@ mod tests {
             packets[1],
             r#"433[{"host":"agent-1.local"}]"#
         );
+    }
+
+    fn ack_payload(packet: &str) -> Value {
+        let json = packet.trim_start_matches(|c: char| c.is_ascii_digit());
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[tokio::test]
+    async fn fetch_jobs_without_handler_acks_error() {
+        let packets = handle_packet(r#"425["fetch_jobs"]"#, "host", None)
+            .await
+            .unwrap();
+        assert_eq!(
+            ack_payload(&packets[1]),
+            json!([{"ok": false, "error": "Fetch indisponible"}])
+        );
+    }
+
+    #[tokio::test]
+    async fn fetch_jobs_runs_handler_and_acks() {
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<FetchReply>(1);
+        let worker = tokio::spawn(async move {
+            let reply = rx.recv().await.unwrap();
+            reply.send(Ok(())).unwrap();
+        });
+        let packets = handle_packet(r#"421["fetch_jobs"]"#, "host", Some(&tx))
+            .await
+            .unwrap();
+        assert_eq!(ack_payload(&packets[1]), json!([{"ok": true}]));
+        worker.await.unwrap();
     }
 
     #[tokio::test]

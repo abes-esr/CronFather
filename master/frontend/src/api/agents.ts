@@ -44,6 +44,16 @@ export function pingAgent(id: number) {
   })
 }
 
+export type AgentFetchJobsResponse =
+  | {ok: true}
+  | {ok: false; error: string}
+
+export function fetchAgentJobs(id: number) {
+  return apiRequest<AgentFetchJobsResponse>(`/api/v1/agents/${id}/fetch-jobs`, {
+    method: 'POST',
+  })
+}
+
 
 export interface Agent {
   id: number
