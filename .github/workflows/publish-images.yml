@@ -2,7 +2,9 @@ name: Publish images
 
 on:
   push:
-    branches: [develop, main]
+    branches:
+      # - develop
+      - main
   release:
     types: [published]
   workflow_dispatch:
@@ -36,8 +38,8 @@ jobs:
           images: ${{ env.DOCKERHUB_NAMESPACE }}/${{ matrix.image }}
           flavor: |
             latest=false
+          # type=raw,value=develop,enable=${{ github.ref == 'refs/heads/develop' }}
           tags: |
-            type=raw,value=develop,enable=${{ github.ref == 'refs/heads/develop' }}
             type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
