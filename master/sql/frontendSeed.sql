@@ -115,25 +115,78 @@ JOIN agents ag ON ag.host = 'demo-degat-prod.local'
 WHERE a.name = 'Dégat dégat';
 
 
-INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive)
-SELECT j.id, NOW() - INTERVAL '6 hours', 'success', 11001, NOW() - INTERVAL '5 hours 50 minutes'
-FROM jobs j WHERE j.tag_name = 'demo-theses-harvest';
+CREATE FUNCTION pg_temp.iso_z(ts timestamptz) RETURNS text
+LANGUAGE sql
+AS $$
+  SELECT to_char(timezone('UTC', ts), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+$$;
 
-INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive)
-SELECT j.id, NOW() - INTERVAL '25 minutes', 'pending', 11002, NOW() - INTERVAL '20 seconds'
-FROM jobs j WHERE j.tag_name = 'demo-theses-harvest';
+INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive, supervision)
+SELECT j.id, t.start_ts, 'success', 11001, t.alive_ts,
+  pg_temp.iso_z(t.start_ts) || ';START;11001' || E'\n' ||
+  pg_temp.iso_z(t.start_ts + INTERVAL '2 minutes') || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.start_ts + INTERVAL '4 minutes') || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';STOP;OK' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';END;0'
+FROM jobs j
+CROSS JOIN LATERAL (
+  SELECT NOW() - INTERVAL '6 hours' AS start_ts,
+         NOW() - INTERVAL '5 hours 50 minutes' AS alive_ts
+) t
+WHERE j.tag_name = 'demo-theses-harvest';
 
-INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive)
-SELECT j.id, NOW() - INTERVAL '1 day', 'success', 12001, NOW() - INTERVAL '1 day' + INTERVAL '8 minutes'
-FROM jobs j WHERE j.tag_name = 'demo-theses-index';
+INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive, supervision)
+SELECT j.id, t.start_ts, 'pending', 11002, t.alive_ts,
+  pg_temp.iso_z(t.start_ts) || ';START;11002' || E'\n' ||
+  pg_temp.iso_z(t.start_ts + INTERVAL '1 minute') || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';HRTBT'
+FROM jobs j
+CROSS JOIN LATERAL (
+  SELECT NOW() - INTERVAL '25 minutes' AS start_ts,
+         NOW() - INTERVAL '20 seconds' AS alive_ts
+) t
+WHERE j.tag_name = 'demo-theses-harvest';
 
-INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive)
-SELECT j.id, NOW() - INTERVAL '2 hours', 'error', 12002, NOW() - INTERVAL '1 hour 50 minutes'
-FROM jobs j WHERE j.tag_name = 'demo-theses-index';
+INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive, supervision)
+SELECT j.id, t.start_ts, 'success', 12001, t.alive_ts,
+  pg_temp.iso_z(t.start_ts) || ';START;12001' || E'\n' ||
+  pg_temp.iso_z(t.start_ts + INTERVAL '4 minutes') || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';STOP;OK' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';END;0'
+FROM jobs j
+CROSS JOIN LATERAL (
+  SELECT NOW() - INTERVAL '1 day' AS start_ts,
+         NOW() - INTERVAL '1 day' + INTERVAL '8 minutes' AS alive_ts
+) t
+WHERE j.tag_name = 'demo-theses-index';
 
-INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive)
-SELECT j.id, NOW() - INTERVAL '3 days', 'success', 21001, NOW() - INTERVAL '3 days' + INTERVAL '20 minutes'
-FROM jobs j WHERE j.tag_name = 'demo-star-import';
+INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive, supervision)
+SELECT j.id, t.start_ts, 'error', 12002, t.alive_ts,
+  pg_temp.iso_z(t.start_ts) || ';START;12002' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';END;1'
+FROM jobs j
+CROSS JOIN LATERAL (
+  SELECT NOW() - INTERVAL '2 hours' AS start_ts,
+         NOW() - INTERVAL '1 hour 50 minutes' AS alive_ts
+) t
+WHERE j.tag_name = 'demo-theses-index';
+
+INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive, supervision)
+SELECT j.id, t.start_ts, 'success', 21001, t.alive_ts,
+  pg_temp.iso_z(t.start_ts) || ';START;21001' || E'\n' ||
+  pg_temp.iso_z(t.start_ts + INTERVAL '10 minutes') || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';STOP;OK' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';END;0'
+FROM jobs j
+CROSS JOIN LATERAL (
+  SELECT NOW() - INTERVAL '3 days' AS start_ts,
+         NOW() - INTERVAL '3 days' + INTERVAL '20 minutes' AS alive_ts
+) t
+WHERE j.tag_name = 'demo-star-import';
 
 INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive)
 SELECT j.id, NOW() - INTERVAL '8 hours', 'blocked', NULL, NULL
@@ -147,18 +200,54 @@ INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive)
 SELECT j.id, NOW() - INTERVAL '10 minutes', 'planned', NULL, NULL
 FROM jobs j WHERE j.tag_name = 'demo-star-export';
 
-INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive)
-SELECT j.id, NOW() - INTERVAL '45 minutes', 'success', 31001, NOW() - INTERVAL '40 minutes'
-FROM jobs j WHERE j.tag_name = 'demo-degat-sync';
+INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive, supervision)
+SELECT j.id, t.start_ts, 'success', 31001, t.alive_ts,
+  pg_temp.iso_z(t.start_ts) || ';START;31001' || E'\n' ||
+  pg_temp.iso_z(t.start_ts + INTERVAL '2 minutes') || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';STOP;OK' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';END;0'
+FROM jobs j
+CROSS JOIN LATERAL (
+  SELECT NOW() - INTERVAL '45 minutes' AS start_ts,
+         NOW() - INTERVAL '40 minutes' AS alive_ts
+) t
+WHERE j.tag_name = 'demo-degat-sync';
 
-INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive)
-SELECT j.id, NOW() - INTERVAL '14 minutes', 'pending', 31002, NOW() - INTERVAL '5 seconds'
-FROM jobs j WHERE j.tag_name = 'demo-degat-sync';
+INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive, supervision)
+SELECT j.id, t.start_ts, 'pending', 31002, t.alive_ts,
+  pg_temp.iso_z(t.start_ts) || ';START;31002' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';HRTBT'
+FROM jobs j
+CROSS JOIN LATERAL (
+  SELECT NOW() - INTERVAL '14 minutes' AS start_ts,
+         NOW() - INTERVAL '5 seconds' AS alive_ts
+) t
+WHERE j.tag_name = 'demo-degat-sync';
 
-INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive)
-SELECT j.id, NOW() - INTERVAL '7 days', 'error', 32001, NOW() - INTERVAL '7 days' + INTERVAL '1 minute'
-FROM jobs j WHERE j.tag_name = 'demo-degat-cleanup';
+INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive, supervision)
+SELECT j.id, t.start_ts, 'error', 32001, t.alive_ts,
+  pg_temp.iso_z(t.start_ts) || ';START;32001' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';STOP;Erreur nettoyage' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';END;1'
+FROM jobs j
+CROSS JOIN LATERAL (
+  SELECT NOW() - INTERVAL '7 days' AS start_ts,
+         NOW() - INTERVAL '7 days' + INTERVAL '1 minute' AS alive_ts
+) t
+WHERE j.tag_name = 'demo-degat-cleanup';
 
-INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive)
-SELECT j.id, NOW() - INTERVAL '2 days', 'success', 32002, NOW() - INTERVAL '2 days' + INTERVAL '4 minutes'
-FROM jobs j WHERE j.tag_name = 'demo-degat-cleanup';
+INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive, supervision)
+SELECT j.id, t.start_ts, 'success', 32002, t.alive_ts,
+  pg_temp.iso_z(t.start_ts) || ';START;32002' || E'\n' ||
+  pg_temp.iso_z(t.start_ts + INTERVAL '2 minutes') || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';HRTBT' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';STOP;OK' || E'\n' ||
+  pg_temp.iso_z(t.alive_ts) || ';END;0'
+FROM jobs j
+CROSS JOIN LATERAL (
+  SELECT NOW() - INTERVAL '2 days' AS start_ts,
+         NOW() - INTERVAL '2 days' + INTERVAL '4 minutes' AS alive_ts
+) t
+WHERE j.tag_name = 'demo-degat-cleanup';

@@ -23,6 +23,7 @@ export interface Execution {
   status: string
   pid: number | null
   last_time_alive: string | null
+  supervision: string | null
 }
 
 export interface ExecutionWithJob extends Execution {

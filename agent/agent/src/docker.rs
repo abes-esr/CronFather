@@ -72,18 +72,26 @@ impl BollardDocker {
         } else {
             container.id.as_str()
         };
+        self.exec_cmd(
+            target,
+            vec![
+                "/bin/sh".to_string(),
+                "-c".to_string(),
+                script.trim().to_string(),
+            ],
+        )
+        .await
+    }
+
+    pub async fn exec_cmd(&self, container: &str, cmd: Vec<String>) -> Result<String, DockerError> {
         let created = self
             .docker
             .create_exec(
-                target,
+                container,
                 ExecConfig {
                     attach_stdout: Some(true),
                     attach_stderr: Some(true),
-                    cmd: Some(vec![
-                        "/bin/sh".to_string(),
-                        "-c".to_string(),
-                        script.trim().to_string(),
-                    ]),
+                    cmd: Some(cmd),
                     ..Default::default()
                 },
             )
@@ -108,7 +116,7 @@ impl BollardDocker {
             }
             StartExecResults::Detached => {
                 return Err(DockerError::Exec {
-                    container: container.name.clone(),
+                    container: container.to_string(),
                     detail: "exec detached".into(),
                 });
             }
@@ -123,7 +131,7 @@ impl BollardDocker {
                 format!("exit {exit}: {}", stderr.trim())
             };
             return Err(DockerError::Exec {
-                container: container.name.clone(),
+                container: container.to_string(),
                 detail,
             });
         }
@@ -177,6 +185,19 @@ impl From<ContainerSummary> for WatchedContainer {
     }
 }
 
+pub fn is_allowed_container_name(name: &str) -> bool {
+    let name = name.trim();
+    if name.is_empty() || name.len() > 128 {
+        return false;
+    }
+    let mut chars = name.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    first.is_ascii_alphanumeric()
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')
+}
+
 pub fn has_watch_label(labels: &HashMap<String, String>) -> bool {
     labels
         .get("cronfather.watch")
@@ -187,6 +208,18 @@ pub fn has_watch_label(labels: &HashMap<String, String>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn allows_plain_docker_container_names() {
+        assert!(is_allowed_container_name("cronfather-mock"));
+        assert!(is_allowed_container_name("cronfather-mock-2"));
+        assert!(is_allowed_container_name("app.1"));
+        assert!(!is_allowed_container_name(""));
+        assert!(!is_allowed_container_name("../etc"));
+        assert!(!is_allowed_container_name("abesesr/theses:main"));
+        assert!(!is_allowed_container_name("name;rm"));
+        assert!(!is_allowed_container_name("name with space"));
+    }
 
     #[test]
     fn keeps_only_watch_true_labels() {

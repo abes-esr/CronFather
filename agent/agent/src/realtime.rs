@@ -2,6 +2,7 @@ use std::io::SeekFrom;
 use std::path::Path;
 use std::time::Duration;
 
+use crate::docker::{is_allowed_container_name, BollardDocker, DockerError};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
@@ -153,6 +154,10 @@ pub enum FileReadError {
     NotAFile,
     #[error("Chemin invalide")]
     Invalid,
+    #[error("Container invalide")]
+    InvalidContainer,
+    #[error("Container introuvable")]
+    ContainerNotFound,
 }
 
 pub fn is_allowed_log_path(path: &str) -> bool {
@@ -203,6 +208,61 @@ pub async fn read_tail(path: &str, max_lines: usize) -> Result<String, FileReadE
     let take = max_lines.clamp(1, MAX_TAIL_LINES);
     let start = lines.len().saturating_sub(take);
     Ok(lines[start..].join("\n"))
+}
+
+const CONTAINER_TAIL_SH: &str = r#"
+n=$1
+f=$2
+if [ ! -e "$f" ]; then exit 2; fi
+if [ -d "$f" ]; then exit 3; fi
+tail -n "$n" -- "$f"
+"#;
+
+pub async fn read_tail_in_container(
+    container: &str,
+    path: &str,
+    max_lines: usize,
+) -> Result<String, FileReadError> {
+    if !is_allowed_log_path(path) {
+        return Err(FileReadError::Invalid);
+    }
+    if !is_allowed_container_name(container) {
+        return Err(FileReadError::InvalidContainer);
+    }
+    let docker = BollardDocker::connect().map_err(|_| FileReadError::Inaccessible)?;
+    let take = max_lines.clamp(1, MAX_TAIL_LINES);
+    let cmd = vec![
+        "/bin/sh".to_string(),
+        "-c".to_string(),
+        CONTAINER_TAIL_SH.trim().to_string(),
+        "cf-tail".to_string(),
+        take.to_string(),
+        path.to_string(),
+    ];
+    match docker.exec_cmd(container, cmd).await {
+        Ok(stdout) => Ok(trim_tail_output(&stdout)),
+        Err(error) => Err(map_docker_read_error(error)),
+    }
+}
+
+fn trim_tail_output(stdout: &str) -> String {
+    stdout.trim_end_matches('\n').to_string()
+}
+
+fn map_docker_read_error(error: DockerError) -> FileReadError {
+    let text = error.to_string().to_ascii_lowercase();
+    if text.contains("no such container") || text.contains("404") {
+        return FileReadError::ContainerNotFound;
+    }
+    if let DockerError::Exec { detail, .. } = &error {
+        if detail.contains("exit 2") {
+            return FileReadError::NotFound;
+        }
+        if detail.contains("exit 3") {
+            return FileReadError::NotAFile;
+        }
+    }
+    FileReadError::Inaccessible
 }
 
 fn map_io_error(error: std::io::Error) -> FileReadError {
@@ -296,8 +356,24 @@ async fn handle_packet(
                 .get("lines")
                 .and_then(Value::as_u64)
                 .unwrap_or(DEFAULT_TAIL_LINES as u64) as usize;
-            tracing::info!(path, lines, "reading file tail");
-            let payload = match read_tail(&path, lines).await {
+            let container = req
+                .get("container")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string);
+            tracing::info!(
+                path,
+                container = container.as_deref().unwrap_or(""),
+                lines,
+                "reading file tail"
+            );
+            let result = if let Some(container) = container.as_deref() {
+                read_tail_in_container(container, &path, lines).await
+            } else {
+                read_tail(&path, lines).await
+            };
+            let payload = match result {
                 Ok(content) => json!({"ok": true, "path": path, "content": content}),
                 Err(error) => json!({"ok": false, "path": path, "error": error.to_string()}),
             };
@@ -397,6 +473,33 @@ mod tests {
         assert!(!is_allowed_log_path("/etc/passwd"));
         assert!(!is_allowed_log_path("/tmp/notes.txt"));
         assert!(!is_allowed_log_path(""));
+    }
+
+    #[tokio::test]
+    async fn container_tail_rejects_invalid_names_without_docker() {
+        assert_eq!(
+            read_tail_in_container("../x", "/scripts/job.log", 10)
+                .await
+                .unwrap_err(),
+            FileReadError::InvalidContainer
+        );
+        assert_eq!(
+            read_tail_in_container("cronfather-mock", "../secret.log", 10)
+                .await
+                .unwrap_err(),
+            FileReadError::Invalid
+        );
+        let packets = handle_packet(
+            r#"421["read_file",{"path":"/scripts/job.log","container":"foo/bar"}]"#,
+            "host",
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            ack_payload(&packets[1]),
+            json!([{"ok": false, "path": "/scripts/job.log", "error": "Container invalide"}])
+        );
     }
 
     #[tokio::test]

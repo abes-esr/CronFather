@@ -501,7 +501,9 @@ export async function startServer() {
                                 {status: 200},
                             );
                         }
-                        const result = await requestAgentFile(agent.host, path);
+                        const result = await requestAgentFile(agent.host, path, {
+                            container: job.container_name,
+                        });
                         return Response.json(result, {status: 200});
                     }
                 },

@@ -71,8 +71,10 @@ function parseFileResult(path: string, raw: unknown): AgentFileResult {
 export async function requestAgentFile(
     host: string,
     path: string,
-    lines = AGENT_FILE_TAIL_LINES,
+    extra?: {lines?: number; container?: string | null},
 ): Promise<AgentFileResult> {
+    const lines = extra?.lines ?? AGENT_FILE_TAIL_LINES;
+    const container = extra?.container?.trim() || undefined;
     if (!isAllowedJobFilePath(path)) {
         return {ok: false, path, error: "Chemin invalide"};
     }
@@ -85,10 +87,14 @@ export async function requestAgentFile(
         return {ok: false, path, error: "Agent hors ligne"};
     }
 
+    const payload = container
+        ? {path, lines, container}
+        : {path, lines};
+
     return await new Promise(resolve => {
         io!.timeout(AGENT_FILE_TIMEOUT_MS).to(agentRoom(host)).emit(
             "read_file",
-            {path, lines},
+            payload,
             (error: Error | null, responses?: unknown[]) => {
                 if (error || !responses?.length) {
                     resolve({

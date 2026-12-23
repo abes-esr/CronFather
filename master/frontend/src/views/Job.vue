@@ -23,6 +23,7 @@ import {ApiError} from '../api/request'
 import {formatDateTime} from '../utils/agentStatus'
 import {formatNextExecutionHover} from '../utils/formatNextExecution'
 import ApplicationBadge from '../components/ApplicationBadge.vue'
+import ExecutionDetail from '../components/ExecutionDetail.vue'
 import FilePreview from '../components/FilePreview.vue'
 import JobTypeIcon from '../components/JobTypeIcon.vue'
 import logo from '../assets/icon.png'
@@ -109,6 +110,7 @@ const fileViewer = ref<{
   error: string | null
   content: string | null
 } | null>(null)
+const selectedExecution = ref<Execution | null>(null)
 let fileRequest = 0
 
 async function openJobFile(path: string, query: {kind: JobFileKind} | {path: string}) {
@@ -150,6 +152,14 @@ async function copyFileContent() {
 function closeFileViewer() {
   fileRequest += 1
   fileViewer.value = null
+}
+
+function openExecution(execution: Execution) {
+  selectedExecution.value = execution
+}
+
+function closeExecution() {
+  selectedExecution.value = null
 }
 
 onUnmounted(() => {
@@ -349,7 +359,15 @@ function errorMessage(error: unknown) {
               <tr v-if="table.getRowModel().rows.length === 0">
                 <td :colspan="columns.length">Aucune exécution.</td>
               </tr>
-              <tr v-for="row in table.getRowModel().rows" :key="row.id">
+              <tr
+                v-for="row in table.getRowModel().rows"
+                :key="row.id"
+                class="execution-row"
+                tabindex="0"
+                @click="openExecution(row.original)"
+                @keydown.enter.prevent="openExecution(row.original)"
+                @keydown.space.prevent="openExecution(row.original)"
+              >
                 <td v-for="cell in row.getAllCells()" :key="cell.id">
                   <span v-if="cell.column.id === 'start_timestamp'">
                     {{ formatDateTime(row.original.start_timestamp) }}
@@ -383,6 +401,11 @@ function errorMessage(error: unknown) {
       :content="fileViewer.content"
       @close="closeFileViewer"
       @copy="copyFileContent"
+    />
+    <ExecutionDetail
+      v-if="selectedExecution"
+      :execution="selectedExecution"
+      @close="closeExecution"
     />
   </div>
 </template>
@@ -586,6 +609,10 @@ tbody tr:last-child td {
 
 tbody tr:hover td {
   background: var(--accent-bg);
+}
+
+.execution-row {
+  cursor: pointer;
 }
 
 .th {

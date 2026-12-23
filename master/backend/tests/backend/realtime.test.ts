@@ -23,7 +23,7 @@ async function waitFor(check: () => Promise<boolean>, timeoutMs = 4000) {
 function connectAgent(
     host: string,
     options?: {
-        onReadFile?: (payload: {path: string}) => {ok: boolean; content?: string; error?: string};
+        onReadFile?: (payload: {path: string; container?: string}) => {ok: boolean; content?: string; error?: string};
     },
 ) {
     return new Promise<ReturnType<typeof ioc>>((resolve, reject) => {
@@ -45,7 +45,7 @@ function connectAgent(
             ack?.({ok: true});
         });
         if (options?.onReadFile) {
-            socket.on("read_file", (payload: {path: string}, ack?: (result: unknown) => void) => {
+            socket.on("read_file", (payload: {path: string; container?: string}, ack?: (result: unknown) => void) => {
                 const result = options.onReadFile!(payload);
                 ack?.({
                     ok: result.ok,
@@ -192,6 +192,44 @@ describe("+ Socket.IO agent ping", () => {
             path: "/tmp/gamma.log",
             content: "alive",
         });
+        socket.close();
+    });
+
+    test("Reads a docker job file with the container name", async () => {
+        const created = await fetch(`${API_URL}/api/v1/jobs/register`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Agent-Host": "agent-1.local",
+            },
+            body: JSON.stringify({
+                tag_name: "cronfather-mock/scripts/job.sh",
+                crontab: "* * * * *",
+                logfile: "/scripts/job.log",
+                container_name: "cronfather-mock",
+                display_name: "/scripts/job.sh",
+            }),
+        });
+        expect(created.status).toBe(201);
+        const job = await created.json() as {id: number};
+
+        let received: {path?: string; container?: string} = {};
+        const socket = await connectAgent("agent-1.local", {
+            onReadFile: payload => {
+                received = payload;
+                return {ok: true, content: "from-container"};
+            },
+        });
+
+        const res = await fetch(`${API_URL}/api/v1/jobs/${job.id}/file?kind=logfile`);
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({
+            ok: true,
+            path: "/scripts/job.log",
+            content: "from-container",
+        });
+        expect(received.path).toBe("/scripts/job.log");
+        expect(received.container).toBe("cronfather-mock");
         socket.close();
     });
 

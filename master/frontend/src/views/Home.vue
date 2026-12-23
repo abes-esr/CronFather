@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
 import {useQuery} from '@tanstack/vue-query'
 import {
   constructFilterFn,
@@ -22,6 +22,7 @@ import {getExecutions, type ExecutionListItem} from '../api/executions'
 import {ApiError} from '../api/request'
 import {formatDateTime} from '../utils/agentStatus'
 import ApplicationBadge from '../components/ApplicationBadge.vue'
+import ExecutionDetail from '../components/ExecutionDetail.vue'
 
 const JOB_STATUSES = [
   {value: 'success', label: 'Succès'},
@@ -161,6 +162,16 @@ function errorMessage(error: unknown) {
   }
   return 'Une erreur est survenue'
 }
+
+const selectedExecution = ref<ExecutionListItem | null>(null)
+
+function openExecution(execution: ExecutionListItem) {
+  selectedExecution.value = execution
+}
+
+function closeExecution() {
+  selectedExecution.value = null
+}
 </script>
 
 <template>
@@ -241,7 +252,15 @@ function errorMessage(error: unknown) {
           <tr v-if="table.getRowModel().rows.length === 0">
             <td :colspan="columns.length">Aucune exécution.</td>
           </tr>
-          <tr v-for="row in table.getRowModel().rows" :key="row.id">
+          <tr
+            v-for="row in table.getRowModel().rows"
+            :key="row.id"
+            class="execution-row"
+            tabindex="0"
+            @click="openExecution(row.original)"
+            @keydown.enter.prevent="openExecution(row.original)"
+            @keydown.space.prevent="openExecution(row.original)"
+          >
             <td v-for="cell in row.getAllCells()" :key="cell.id">
               <span v-if="cell.column.id === 'start_timestamp'">
                 {{ formatDateTime(row.original.start_timestamp) }}
@@ -250,6 +269,7 @@ function errorMessage(error: unknown) {
                 v-else-if="cell.column.id === 'job_name' && (row.original.display_name || row.original.tag_name)"
                 class="job-link"
                 :to="{name: 'job', params: {id: String(row.original.job_id)}}"
+                @click.stop
               >
                 {{ jobLabel(row.original) }}
               </RouterLink>
@@ -261,11 +281,13 @@ function errorMessage(error: unknown) {
                 :name="row.original.application_name"
                 :color="row.original.application_color"
                 :to="row.original.application_id ? {name: 'application', params: {id: String(row.original.application_id)}} : undefined"
+                @click.stop
               />
               <RouterLink
                 v-else-if="cell.column.id === 'agent_name' && row.original.agent_id && row.original.agent_name"
                 class="job-link"
                 :to="{name: 'agent', params: {id: String(row.original.agent_id)}}"
+                @click.stop
               >
                 {{ row.original.agent_name }}
               </RouterLink>
@@ -285,6 +307,11 @@ function errorMessage(error: unknown) {
         </tbody>
       </table>
     </div>
+    <ExecutionDetail
+      v-if="selectedExecution"
+      :execution="selectedExecution"
+      @close="closeExecution"
+    />
   </section>
 </template>
 
@@ -329,6 +356,10 @@ tbody tr:last-child td {
 
 tbody tr:hover td {
   background: var(--accent-bg);
+}
+
+.execution-row {
+  cursor: pointer;
 }
 
 .th {
