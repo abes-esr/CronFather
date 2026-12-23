@@ -206,6 +206,10 @@ mod tests {
             job_tag_slug("/home/simon/DEV/HASH.sh"),
             "home_simon_DEV_HASH"
         );
+        assert_eq!(
+            job_tag_slug("cronfather-mock/scripts/job.sh"),
+            "cronfather-mock_scripts_job"
+        );
     }
 
     #[test]

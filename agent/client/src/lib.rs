@@ -134,6 +134,8 @@ pub struct RegisterJob {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub errorfile: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub container_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
@@ -159,6 +161,8 @@ pub struct Job {
     pub crontab: String,
     pub logfile: Option<String>,
     pub errorfile: Option<String>,
+    #[serde(default)]
+    pub container_name: Option<String>,
     pub application_id: Option<i32>,
     pub agent_id: i32,
 }

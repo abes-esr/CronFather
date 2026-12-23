@@ -10,10 +10,16 @@ if [ -f /scripts/supervision.env ]; then
 fi
 
 sup_dir="${CRONFATHER_SUPERVISION_DIR:-/public/CRON/SUP}"
-slug="${CRONFATHER_JOB_TAG:-}"
-if [ -z "$slug" ]; then
-    slug=$(hostname 2>/dev/null || echo cronfather-mock)
+container="${CRONFATHER_JOB_TAG:-}"
+if [ -z "$container" ]; then
+    container=$(hostname 2>/dev/null || echo cronfather-mock)
 fi
+script="$0"
+case "$script" in
+    /*) tag="${container}${script}" ;;
+    *) tag="${container}/${script}" ;;
+esac
+slug=$(printf '%s' "$tag" | sed 's/\.sh$//; s|/|_|g')
 
 mkdir -p "$sup_dir"
 

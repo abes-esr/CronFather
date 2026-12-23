@@ -56,6 +56,7 @@ export interface Job {
   crontab: string
   logfile: string | null
   errorfile: string | null
+  container_name: string | null
   application_id: number | null
   agent_id: number
   supervision_file: string

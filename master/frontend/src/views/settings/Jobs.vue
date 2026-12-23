@@ -256,7 +256,7 @@ function errorMessage(error: unknown) {
           @click="selectJob(job)"
         >
           <span class="item-name">{{ job.display_name }}</span>
-          <span class="item-meta">{{ job.tag_name }}</span>
+          <span class="item-meta">{{ job.container_name ? `${job.container_name} · ${job.tag_name}` : job.tag_name }}</span>
         </button>
       </template>
     </aside>

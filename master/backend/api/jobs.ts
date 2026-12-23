@@ -16,6 +16,7 @@ export async function getJobs(filter?: {agentId?: number; applicationId?: number
             jobs.crontab,
             jobs.logfile,
             jobs.errorfile,
+            jobs.container_name,
             jobs.application_id,
             jobs.agent_id,
             applications.name AS application_name,
@@ -67,6 +68,7 @@ export async function getJobDetails(id: number): Promise<JobDetails | null> {
             jobs.crontab,
             jobs.logfile,
             jobs.errorfile,
+            jobs.container_name,
             jobs.application_id,
             jobs.agent_id,
             applications.name AS application_name,
@@ -148,6 +150,7 @@ export async function registerJob(input: JobRegisterInput): Promise<{job: Job; c
         crontab: input.crontab,
         logfile: input.logfile,
         errorfile: input.errorfile,
+        container_name: input.container_name,
         application_id: null,
         agent_id: input.agent_id,
     });
@@ -161,11 +164,12 @@ export async function createJob(input: JobInput): Promise<Job> {
         const [job] = await db<Job[]>`
             INSERT INTO jobs (
                 tag_name, display_name, description, crontab,
-                logfile, errorfile, application_id, agent_id
+                logfile, errorfile, container_name, application_id, agent_id
             )
             VALUES (
                 ${input.tag_name}, ${input.display_name}, ${input.description}, ${input.crontab},
-                ${input.logfile}, ${input.errorfile}, ${input.application_id}, ${input.agent_id}
+                ${input.logfile}, ${input.errorfile}, ${input.container_name},
+                ${input.application_id}, ${input.agent_id}
             )
             RETURNING *;
         `;
@@ -191,7 +195,8 @@ export async function updateJob(id: number, input: JobInput): Promise<Job | null
                 description = ${input.description},
                 crontab = ${input.crontab},
                 logfile = ${input.logfile},
-                errorfile = ${input.errorfile}
+                errorfile = ${input.errorfile},
+                container_name = ${input.container_name}
             WHERE id = ${id}
             RETURNING *;
         `;
@@ -210,7 +215,8 @@ export async function updateJobFromAgent(id: number, input: JobRegisterInput): P
         SET
             crontab = ${input.crontab},
             logfile = ${input.logfile},
-            errorfile = ${input.errorfile}
+            errorfile = ${input.errorfile},
+            container_name = ${input.container_name}
         WHERE id = ${id}
         RETURNING *;
     `;
@@ -271,6 +277,7 @@ export function parseJobPayload(body: unknown): Omit<JobInput, "agent_id"> | str
         crontab,
         logfile: readOptionalString(payload.logfile),
         errorfile: readOptionalString(payload.errorfile),
+        container_name: readOptionalString(payload.container_name),
         application_id,
     };
 }
@@ -295,6 +302,7 @@ export function parseJobRegisterPayload(body: unknown): Omit<JobRegisterInput, "
         crontab,
         logfile: readOptionalString(payload.logfile),
         errorfile: readOptionalString(payload.errorfile),
+        container_name: readOptionalString(payload.container_name),
         description: readOptionalString(payload.description),
         ...(displayName ? {display_name: displayName} : {}),
     };
@@ -372,6 +380,7 @@ export interface Job {
     crontab: string;
     logfile: string | null;
     errorfile: string | null;
+    container_name: string | null;
     application_id: number | null;
     agent_id: number;
 };
@@ -443,6 +452,7 @@ export type JobInput = {
     crontab: string;
     logfile: string | null;
     errorfile: string | null;
+    container_name: string | null;
     application_id: number | null;
     agent_id: number;
 };
@@ -452,6 +462,7 @@ export type JobRegisterInput = {
     crontab: string;
     logfile: string | null;
     errorfile: string | null;
+    container_name: string | null;
     description: string | null;
     display_name?: string;
     agent_id: number;

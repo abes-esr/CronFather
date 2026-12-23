@@ -748,6 +748,7 @@ describe("+ API routes tests", () => {
                     crontab: "* * * * *",
                     logfile: "../secret.log",
                     errorfile: "/tmp/job.error",
+                    container_name: null,
                     application_id: null,
                     agent_id: 1,
                 };
@@ -760,6 +761,7 @@ describe("+ API routes tests", () => {
                 expect(jobTagSlug("/public/CRON/JOB.sh")).toBe("public_CRON_JOB");
                 expect(jobTagSlug("public/CRON/JOB.sh")).toBe("public_CRON_JOB");
                 expect(jobTagSlug("cronfather-mock")).toBe("cronfather-mock");
+                expect(jobTagSlug("cronfather-mock/scripts/job.sh")).toBe("cronfather-mock_scripts_job");
             });
 
             test("Rejects a kind that is not set on the job", async () => {
@@ -835,6 +837,7 @@ describe("+ API routes tests", () => {
                     crontab: "0 * * * *",
                     logfile: "/tmp/alpha.log",
                     errorfile: "/tmp/alpha.err",
+                    container_name: null,
                     application_id: null,
                     agent_id: 1,
                 });
@@ -866,6 +869,7 @@ describe("+ API routes tests", () => {
                     crontab: "15 * * * *",
                     logfile: "/tmp/alpha.log",
                     errorfile: "/tmp/alpha.err",
+                    container_name: null,
                     application_id: null,
                     agent_id: 1,
                 });
@@ -963,6 +967,7 @@ describe("+ API routes tests", () => {
                     crontab: "0 2 * * *",
                     logfile: "/var/log/sync.log",
                     errorfile: "/var/log/sync.err",
+                    container_name: null,
                     application_id: null,
                     agent_id: 1,
                 });
@@ -1013,7 +1018,47 @@ describe("+ API routes tests", () => {
                     crontab: "15 3 * * *",
                     logfile: "/var/log/keep.log",
                     errorfile: "/var/log/keep.err",
+                    container_name: null,
                     application_id: 1,
+                    agent_id: 1,
+                });
+            });
+
+            test("Registers docker jobs with container_name and script tags", async () => {
+                const first = await fetch(`${API_URL}/api/v1/jobs/register`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_name: "cronfather-mock/scripts/job.sh",
+                        crontab: "* * * * *",
+                        container_name: "cronfather-mock",
+                        description: "/scripts/job.sh >> /scripts/job.log",
+                        display_name: "/scripts/job.sh",
+                    }),
+                });
+                expect(first.status).toBe(201);
+                expect(await first.json()).toMatchObject({
+                    tag_name: "cronfather-mock/scripts/job.sh",
+                    container_name: "cronfather-mock",
+                    display_name: "/scripts/job.sh",
+                    agent_id: 1,
+                });
+
+                const second = await fetch(`${API_URL}/api/v1/jobs/register`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_name: "cronfather-mock/scripts/other.sh",
+                        crontab: "0 * * * *",
+                        container_name: "cronfather-mock",
+                        description: "/scripts/other.sh",
+                        display_name: "/scripts/other.sh",
+                    }),
+                });
+                expect(second.status).toBe(201);
+                expect(await second.json()).toMatchObject({
+                    tag_name: "cronfather-mock/scripts/other.sh",
+                    container_name: "cronfather-mock",
                     agent_id: 1,
                 });
             });
@@ -1075,6 +1120,7 @@ describe("+ API routes tests", () => {
                     crontab: "5 * * * *",
                     logfile: null,
                     errorfile: null,
+                    container_name: null,
                     application_id: 3,
                     agent_id: 1,
                 });
@@ -1173,6 +1219,7 @@ describe("+ API routes tests", () => {
                     crontab: "10 * * * *",
                     logfile: null,
                     errorfile: null,
+                    container_name: null,
                     application_id: 1,
                     agent_id: 1,
                 });

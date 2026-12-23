@@ -101,12 +101,24 @@ pub fn parse_crontab_mixed(source: &str) -> Vec<CronJob> {
     source.lines().filter_map(parse_line_mixed).collect()
 }
 
-pub fn docker_job_tag(container_name: &str, image: &str) -> String {
+pub fn docker_container_ref(container_name: &str, image: &str) -> String {
     let name = container_name.trim();
     if name.is_empty() {
         image.trim().to_string()
     } else {
         name.to_string()
+    }
+}
+
+pub fn docker_job_tag(container_name: &str, image: &str, script: &str) -> String {
+    let container = docker_container_ref(container_name, image);
+    let script = script.trim();
+    if script.is_empty() {
+        container
+    } else if script.starts_with('/') {
+        format!("{container}{script}")
+    } else {
+        format!("{container}/{script}")
     }
 }
 
@@ -411,17 +423,26 @@ mod tests {
     }
 
     #[test]
-    fn docker_job_tag_prefers_container_name() {
+    fn docker_job_tag_uses_container_and_script() {
         assert_eq!(
             docker_job_tag(
                 "theses-batch-indexation",
                 "abesesr/theses:main-batch-indexation",
+                "/scripts/index.sh",
             ),
-            "theses-batch-indexation"
+            "theses-batch-indexation/scripts/index.sh"
         );
-        assert_eq!(docker_job_tag("cronfather-mock", "cronfather-mock:latest"), "cronfather-mock");
-        assert_eq!(docker_job_tag("", "abesesr/theses:main-batch-indexation"), "abesesr/theses:main-batch-indexation");
-        assert_eq!(docker_job_tag("  ", "image"), "image");
+        assert_eq!(
+            docker_job_tag("cronfather-mock", "cronfather-mock:latest", "/scripts/job.sh"),
+            "cronfather-mock/scripts/job.sh"
+        );
+        assert_eq!(
+            docker_job_tag("", "abesesr/theses:main-batch-indexation", "/scripts/job.sh"),
+            "abesesr/theses:main-batch-indexation/scripts/job.sh"
+        );
+        assert_eq!(docker_job_tag("batch", "image", "job.sh"), "batch/job.sh");
+        assert_eq!(docker_container_ref("cronfather-mock", "image"), "cronfather-mock");
+        assert_eq!(docker_container_ref("  ", "image"), "image");
     }
 
     #[test]

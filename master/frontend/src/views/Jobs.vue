@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, onMounted, onUnmounted, ref} from 'vue'
+import {computed} from 'vue'
 import {useQuery} from '@tanstack/vue-query'
 import {
   constructFilterFn,
@@ -21,6 +21,7 @@ import {ApiError} from '../api/request'
 import {formatDateTime} from '../utils/agentStatus'
 import {formatNextExecutionHover} from '../utils/formatNextExecution'
 import ApplicationBadge from '../components/ApplicationBadge.vue'
+import JobTypeIcon from '../components/JobTypeIcon.vue'
 
 const features = tableFeatures({
   columnFilteringFeature,
@@ -41,7 +42,32 @@ const filterFnApplication = constructFilterFn({
   autoRemove: val => !val,
 })
 
+const filterFnType = constructFilterFn({
+  filter: (_dataValue, filterValue, row) => {
+    const isDocker = Boolean(row.original.container_name)
+    if (filterValue === 'docker') {
+      return isDocker
+    }
+    if (filterValue === 'script') {
+      return !isDocker
+    }
+    return true
+  },
+  autoRemove: val => !val,
+})
+
+const filterFnContainer = constructFilterFn({
+  filter: (dataValue, filterValue) => dataValue === filterValue,
+  autoRemove: val => !val,
+})
+
 const columns = columnHelper.columns([
+  columnHelper.accessor(row => (row.container_name ? 'docker' : 'script'), {
+    id: 'type',
+    header: 'Type',
+    filterFn: filterFnType,
+    sortFn: sortFn_alphanumeric,
+  }),
   columnHelper.accessor('display_name', {
     header: 'Nom',
     enableColumnFilter: false,
@@ -50,6 +76,11 @@ const columns = columnHelper.columns([
   columnHelper.accessor('tag_name', {
     header: 'Tag',
     enableColumnFilter: false,
+    sortFn: sortFn_alphanumeric,
+  }),
+  columnHelper.accessor('container_name', {
+    header: 'Container',
+    filterFn: filterFnContainer,
     sortFn: sortFn_alphanumeric,
   }),
   columnHelper.accessor('crontab', {
@@ -72,12 +103,6 @@ const columns = columnHelper.columns([
     enableColumnFilter: false,
     sortFn: sortFn_datetime,
   }),
-  columnHelper.display({
-    id: 'actions',
-    header: '',
-    enableSorting: false,
-    enableColumnFilter: false,
-  }),
 ])
 
 const emptyJobs: JobListItem[] = []
@@ -91,6 +116,16 @@ const {data: applications} = useQuery({
 })
 const data = computed(() => jobs.value ?? emptyJobs)
 
+const containerNames = computed(() => {
+  const names = new Set<string>()
+  for (const job of data.value) {
+    if (job.container_name) {
+      names.add(job.container_name)
+    }
+  }
+  return [...names].sort((a, b) => a.localeCompare(b))
+})
+
 const table = useTable({
   features,
   columns,
@@ -98,41 +133,6 @@ const table = useTable({
   initialState: {
     sorting: [{id: 'last_execution', desc: true}],
   },
-})
-
-type JobMenu = {
-  jobId: number
-  top: number
-  right: number
-}
-
-const menu = ref<JobMenu | null>(null)
-const copiedPath = ref('')
-let copiedTimer: ReturnType<typeof setTimeout> | undefined
-
-const menuJob = computed(() => {
-  if (!menu.value) {
-    return null
-  }
-  return data.value.find(job => job.id === menu.value?.jobId) ?? null
-})
-
-const menuItems = computed(() => {
-  const job = menuJob.value
-  if (!job) {
-    return []
-  }
-  const items: {label: string; path: string}[] = []
-  if (job.logfile) {
-    items.push({label: 'Copier logfile', path: job.logfile})
-  }
-  if (job.errorfile) {
-    items.push({label: 'Copier errorfile', path: job.errorfile})
-  }
-  if (job.supervision_file) {
-    items.push({label: 'Copier supervision_file', path: job.supervision_file})
-  }
-  return items
 })
 
 function sortMark(header: Header<typeof features, JobListItem, unknown>) {
@@ -150,66 +150,6 @@ function onSelectFilter(header: Header<typeof features, JobListItem, unknown>, e
   const raw = (event.target as HTMLSelectElement).value
   header.column.setFilterValue(raw === '' ? undefined : raw)
 }
-
-function closeMenu() {
-  menu.value = null
-  copiedPath.value = ''
-}
-
-function toggleMenu(job: JobListItem, event: MouseEvent) {
-  event.stopPropagation()
-  if (menu.value?.jobId === job.id) {
-    closeMenu()
-    return
-  }
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  copiedPath.value = ''
-  menu.value = {
-    jobId: job.id,
-    top: rect.bottom + 4,
-    right: window.innerWidth - rect.right,
-  }
-}
-
-async function copyPath(path: string) {
-  try {
-    await navigator.clipboard.writeText(path)
-    copiedPath.value = path
-    clearTimeout(copiedTimer)
-    copiedTimer = setTimeout(() => {
-      closeMenu()
-    }, 800)
-  } catch {
-    closeMenu()
-  }
-}
-
-function onDocumentClick(event: MouseEvent) {
-  const target = event.target as HTMLElement | null
-  if (target?.closest('[data-job-actions]')) {
-    return
-  }
-  closeMenu()
-}
-
-function onDocumentKey(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    closeMenu()
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('click', onDocumentClick)
-  document.addEventListener('keydown', onDocumentKey)
-  window.addEventListener('scroll', closeMenu, true)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('click', onDocumentClick)
-  document.removeEventListener('keydown', onDocumentKey)
-  window.removeEventListener('scroll', closeMenu, true)
-  clearTimeout(copiedTimer)
-})
 
 function errorMessage(error: unknown) {
   if (error instanceof ApiError) {
@@ -234,7 +174,10 @@ function errorMessage(error: unknown) {
             <th
               v-for="header in group.headers"
               :key="header.id"
-              :class="{actions: header.column.id === 'actions'}"
+              :class="{
+                type: header.column.id === 'type',
+                crontab: header.column.id === 'crontab',
+              }"
             >
               <div class="th">
                 <button
@@ -262,6 +205,31 @@ function errorMessage(error: unknown) {
                     {{ app.name }}
                   </option>
                 </select>
+                <select
+                  v-else-if="header.column.id === 'type'"
+                  :value="String(header.column.getFilterValue() ?? '')"
+                  @change="onSelectFilter(header, $event)"
+                  @click.stop
+                >
+                  <option value="">Tous</option>
+                  <option value="script">Script</option>
+                  <option value="docker">Docker</option>
+                </select>
+                <select
+                  v-else-if="header.column.id === 'container_name'"
+                  :value="String(header.column.getFilterValue() ?? '')"
+                  @change="onSelectFilter(header, $event)"
+                  @click.stop
+                >
+                  <option value="">Tous</option>
+                  <option
+                    v-for="name in containerNames"
+                    :key="name"
+                    :value="name"
+                  >
+                    {{ name }}
+                  </option>
+                </select>
               </div>
             </th>
           </tr>
@@ -274,10 +242,16 @@ function errorMessage(error: unknown) {
             <td
               v-for="cell in row.getAllCells()"
               :key="cell.id"
-              :class="{actions: cell.column.id === 'actions'}"
+              :class="{
+                type: cell.column.id === 'type',
+                crontab: cell.column.id === 'crontab',
+              }"
             >
+              <span v-if="cell.column.id === 'type'" class="type-cell">
+                <JobTypeIcon :container-name="row.original.container_name"/>
+              </span>
               <RouterLink
-                v-if="cell.column.id === 'display_name'"
+                v-else-if="cell.column.id === 'display_name'"
                 class="job-link"
                 :to="`/job/${row.original.id}`"
               >
@@ -289,6 +263,9 @@ function errorMessage(error: unknown) {
                 :color="row.original.application_color"
                 :to="row.original.application_id ? {name: 'application', params: {id: String(row.original.application_id)}} : undefined"
               />
+              <span v-else-if="cell.column.id === 'container_name'">
+                {{ row.original.container_name || '' }}
+              </span>
               <span v-else-if="cell.column.id === 'last_execution'">
                 {{ formatDateTime(row.original.last_execution) }}
               </span>
@@ -299,40 +276,11 @@ function errorMessage(error: unknown) {
               >
                 {{ formatDateTime(row.original.next_execution) }}
               </span>
-              <button
-                v-else-if="cell.column.id === 'actions'"
-                type="button"
-                class="menu-btn"
-                data-job-actions
-                title="Actions"
-                :aria-expanded="menu?.jobId === row.original.id"
-                aria-haspopup="menu"
-                @click="toggleMenu(row.original, $event)"
-              >
-                ⋮
-              </button>
               <FlexRender v-else :cell="cell"/>
             </td>
           </tr>
         </tbody>
       </table>
-    </div>
-    <div
-      v-if="menu && menuItems.length > 0"
-      class="menu"
-      data-job-actions
-      role="menu"
-      :style="{top: `${menu.top}px`, right: `${menu.right}px`}"
-    >
-      <button
-        v-for="item in menuItems"
-        :key="item.path"
-        type="button"
-        role="menuitem"
-        @click="copyPath(item.path)"
-      >
-        {{ copiedPath === item.path ? 'Copié' : item.label }}
-      </button>
     </div>
   </section>
 </template>
@@ -372,10 +320,27 @@ th {
   font-size: 14px;
 }
 
-th.actions,
-td.actions {
+th.type,
+td.type {
   width: 44px;
-  text-align: right;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+th.crontab,
+td.crontab {
+  width: 1%;
+  white-space: nowrap;
+}
+
+th.type select {
+  padding: 4px;
+  font-size: 12px;
+}
+
+.type-cell {
+  display: flex;
+  justify-content: center;
 }
 
 tbody tr:last-child td {
@@ -428,51 +393,6 @@ select {
 
 .job-link:hover {
   text-decoration: underline;
-}
-
-
-.menu-btn {
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text-h);
-  cursor: pointer;
-  font: inherit;
-  line-height: 1;
-}
-
-.menu-btn:hover,
-.menu-btn[aria-expanded='true'] {
-  border-color: var(--accent-border);
-  background: var(--accent-bg);
-}
-
-.menu {
-  position: fixed;
-  z-index: 20;
-  flex-direction: column;
-  min-width: 220px;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-  box-shadow: var(--shadow);
-}
-
-.menu button {
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-h);
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
-}
-
-.menu button:hover {
-  background: var(--accent-bg);
 }
 
 .next-run {

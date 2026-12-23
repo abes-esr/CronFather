@@ -19,6 +19,7 @@ import {ApiError} from '../api/request'
 import {formatDateTime} from '../utils/agentStatus'
 import {formatNextExecutionHover} from '../utils/formatNextExecution'
 import ApplicationBadge from '../components/ApplicationBadge.vue'
+import JobTypeIcon from '../components/JobTypeIcon.vue'
 import logo from '../assets/icon.png'
 
 const features = tableFeatures({
@@ -29,12 +30,21 @@ const features = tableFeatures({
 const columnHelper = createColumnHelper<typeof features, JobListItem>()
 
 const columns = columnHelper.columns([
+  columnHelper.accessor(row => (row.container_name ? 'docker' : 'script'), {
+    id: 'type',
+    header: 'Type',
+    sortFn: sortFn_alphanumeric,
+  }),
   columnHelper.accessor('display_name', {
     header: 'Nom',
     sortFn: sortFn_alphanumeric,
   }),
   columnHelper.accessor('tag_name', {
     header: 'Tag',
+    sortFn: sortFn_alphanumeric,
+  }),
+  columnHelper.accessor('container_name', {
+    header: 'Container',
     sortFn: sortFn_alphanumeric,
   }),
   columnHelper.accessor('crontab', {
@@ -143,7 +153,14 @@ function errorMessage(error: unknown) {
           <table>
             <thead>
               <tr v-for="group in table.getHeaderGroups()" :key="group.id">
-                <th v-for="header in group.headers" :key="header.id">
+                <th
+                  v-for="header in group.headers"
+                  :key="header.id"
+                  :class="{
+                    type: header.column.id === 'type',
+                    crontab: header.column.id === 'crontab',
+                  }"
+                >
                   <div class="th">
                     <button
                       type="button"
@@ -162,14 +179,27 @@ function errorMessage(error: unknown) {
                 <td :colspan="columns.length">Aucun job.</td>
               </tr>
               <tr v-for="row in table.getRowModel().rows" :key="row.id">
-                <td v-for="cell in row.getAllCells()" :key="cell.id">
+                <td
+                  v-for="cell in row.getAllCells()"
+                  :key="cell.id"
+                  :class="{
+                    type: cell.column.id === 'type',
+                    crontab: cell.column.id === 'crontab',
+                  }"
+                >
+                  <span v-if="cell.column.id === 'type'" class="type-cell">
+                    <JobTypeIcon :container-name="row.original.container_name"/>
+                  </span>
                   <RouterLink
-                    v-if="cell.column.id === 'display_name'"
+                    v-else-if="cell.column.id === 'display_name'"
                     class="job-link"
                     :to="{name: 'job', params: {id: String(row.original.id)}}"
                   >
                     {{ row.original.display_name }}
                   </RouterLink>
+                  <span v-else-if="cell.column.id === 'container_name'">
+                    {{ row.original.container_name || '' }}
+                  </span>
                   <span v-else-if="cell.column.id === 'last_execution'">
                     {{ formatDateTime(row.original.last_execution) }}
                   </span>
@@ -333,6 +363,24 @@ td {
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
+}
+
+th.type,
+td.type {
+  width: 44px;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+th.crontab,
+td.crontab {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.type-cell {
+  display: flex;
+  justify-content: center;
 }
 
 th {

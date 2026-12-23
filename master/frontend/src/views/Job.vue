@@ -24,6 +24,7 @@ import {formatDateTime} from '../utils/agentStatus'
 import {formatNextExecutionHover} from '../utils/formatNextExecution'
 import ApplicationBadge from '../components/ApplicationBadge.vue'
 import FilePreview from '../components/FilePreview.vue'
+import JobTypeIcon from '../components/JobTypeIcon.vue'
 import logo from '../assets/icon.png'
 
 const JOB_STATUSES = [
@@ -216,8 +217,16 @@ function errorMessage(error: unknown) {
           <div class="row row-main">
             <div class="group">
               <div class="field">
+                <span class="label">Type</span>
+                <JobTypeIcon :container-name="job.container_name"/>
+              </div>
+              <div class="field">
                 <span class="label">Tag</span>
                 <span>{{ job.tag_name }}</span>
+              </div>
+              <div v-if="job.container_name" class="field">
+                <span class="label">Container</span>
+                <span>{{ job.container_name }}</span>
               </div>
               <div class="field">
                 <span class="label">Crontab</span>

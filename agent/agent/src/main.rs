@@ -6,7 +6,9 @@ mod supervision;
 
 use config::Config;
 use cronfather_client::{Client, RegisterJob};
-use crontab::{docker_job_tag, load_crontab, parse_crontab, parse_crontab_mixed, CronJob};
+use crontab::{
+    docker_container_ref, docker_job_tag, load_crontab, parse_crontab, parse_crontab_mixed, CronJob,
+};
 use docker::{BollardDocker, DockerSource, WatchedContainer};
 use tracing_subscriber::EnvFilter;
 
@@ -144,9 +146,9 @@ async fn sync_container_crontab(
                 count = jobs.len(),
                 "parsed container crontab"
             );
-            let tag = docker_job_tag(&container.name, &container.image);
+            let container_ref = docker_container_ref(&container.name, &container.image);
             for job in &jobs {
-                register_cron_job(client, job, Some(&tag)).await;
+                register_cron_job(client, job, Some(&container_ref)).await;
             }
         }
         Err(error) => tracing::warn!(
@@ -157,20 +159,20 @@ async fn sync_container_crontab(
     }
 }
 
-async fn register_cron_job(client: &Client, job: &CronJob, docker_tag: Option<&str>) {
-    let tag_name = docker_tag
-        .map(str::to_string)
-        .unwrap_or_else(|| job.tag_name());
-    let display_name = docker_tag
-        .map(str::to_string)
-        .unwrap_or_else(|| job.display_name());
+async fn register_cron_job(client: &Client, job: &CronJob, container_name: Option<&str>) {
+    let script = job.command_path().unwrap_or_else(|| job.command.clone());
+    let tag_name = match container_name {
+        Some(name) => docker_job_tag(name, "", &script),
+        None => job.tag_name(),
+    };
     let payload = RegisterJob {
         tag_name,
         crontab: job.schedule.clone(),
         logfile: job.logfile.clone(),
         errorfile: job.errorfile.clone(),
+        container_name: container_name.map(str::to_string),
         description: Some(job.command.clone()),
-        display_name: Some(display_name),
+        display_name: Some(job.display_name()),
     };
     match client.register_job(&payload).await {
         Ok(registered) => tracing::info!(

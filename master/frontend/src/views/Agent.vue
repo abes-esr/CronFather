@@ -24,6 +24,7 @@ import {ApiError} from '../api/request'
 import {agentFreshness, formatAgentLastUpdate, formatDateTime} from '../utils/agentStatus'
 import {formatNextExecutionHover} from '../utils/formatNextExecution'
 import ApplicationBadge from '../components/ApplicationBadge.vue'
+import JobTypeIcon from '../components/JobTypeIcon.vue'
 import logo from '../assets/icon.png'
 
 const features = tableFeatures({
@@ -45,7 +46,32 @@ const filterFnApplication = constructFilterFn({
   autoRemove: val => !val,
 })
 
+const filterFnType = constructFilterFn({
+  filter: (_dataValue, filterValue, row) => {
+    const isDocker = Boolean(row.original.container_name)
+    if (filterValue === 'docker') {
+      return isDocker
+    }
+    if (filterValue === 'script') {
+      return !isDocker
+    }
+    return true
+  },
+  autoRemove: val => !val,
+})
+
+const filterFnContainer = constructFilterFn({
+  filter: (dataValue, filterValue) => dataValue === filterValue,
+  autoRemove: val => !val,
+})
+
 const columns = columnHelper.columns([
+  columnHelper.accessor(row => (row.container_name ? 'docker' : 'script'), {
+    id: 'type',
+    header: 'Type',
+    filterFn: filterFnType,
+    sortFn: sortFn_alphanumeric,
+  }),
   columnHelper.accessor('display_name', {
     header: 'Nom',
     enableColumnFilter: false,
@@ -54,6 +80,11 @@ const columns = columnHelper.columns([
   columnHelper.accessor('tag_name', {
     header: 'Tag',
     enableColumnFilter: false,
+    sortFn: sortFn_alphanumeric,
+  }),
+  columnHelper.accessor('container_name', {
+    header: 'Container',
+    filterFn: filterFnContainer,
     sortFn: sortFn_alphanumeric,
   }),
   columnHelper.accessor('crontab', {
@@ -104,6 +135,16 @@ const {data: applications} = useQuery({
 
 const emptyJobs: JobListItem[] = []
 const data = computed(() => jobs.value ?? emptyJobs)
+
+const containerNames = computed(() => {
+  const names = new Set<string>()
+  for (const job of data.value) {
+    if (job.container_name) {
+      names.add(job.container_name)
+    }
+  }
+  return [...names].sort((a, b) => a.localeCompare(b))
+})
 
 const table = useTable({
   features,
@@ -245,6 +286,7 @@ const fetchJobsTitle = computed(() => fetchError.value || 'Lancer un fetch des j
                   :class="{
                     crontab: header.column.id === 'crontab',
                     tag: header.column.id === 'tag_name',
+                    type: header.column.id === 'type',
                   }"
                 >
                   <div class="th">
@@ -272,6 +314,31 @@ const fetchJobsTitle = computed(() => fetchError.value || 'Lancer un fetch des j
                         {{ app.name }}
                       </option>
                     </select>
+                    <select
+                      v-else-if="header.column.id === 'type'"
+                      :value="String(header.column.getFilterValue() ?? '')"
+                      @change="onSelectFilter(header, $event)"
+                      @click.stop
+                    >
+                      <option value="">Tous</option>
+                      <option value="script">Script</option>
+                      <option value="docker">Docker</option>
+                    </select>
+                    <select
+                      v-else-if="header.column.id === 'container_name'"
+                      :value="String(header.column.getFilterValue() ?? '')"
+                      @change="onSelectFilter(header, $event)"
+                      @click.stop
+                    >
+                      <option value="">Tous</option>
+                      <option
+                        v-for="name in containerNames"
+                        :key="name"
+                        :value="name"
+                      >
+                        {{ name }}
+                      </option>
+                    </select>
                   </div>
                 </th>
               </tr>
@@ -287,10 +354,14 @@ const fetchJobsTitle = computed(() => fetchError.value || 'Lancer un fetch des j
                   :class="{
                     crontab: cell.column.id === 'crontab',
                     tag: cell.column.id === 'tag_name',
+                    type: cell.column.id === 'type',
                   }"
                 >
+                  <span v-if="cell.column.id === 'type'" class="type-cell">
+                    <JobTypeIcon :container-name="row.original.container_name"/>
+                  </span>
                   <RouterLink
-                    v-if="cell.column.id === 'display_name'"
+                    v-else-if="cell.column.id === 'display_name'"
                     class="job-link"
                     :to="{name: 'job', params: {id: String(row.original.id)}}"
                   >
@@ -302,6 +373,9 @@ const fetchJobsTitle = computed(() => fetchError.value || 'Lancer un fetch des j
                     :color="row.original.application_color"
                     :to="row.original.application_id ? {name: 'application', params: {id: String(row.original.application_id)}} : undefined"
                   />
+                  <span v-else-if="cell.column.id === 'container_name'">
+                    {{ row.original.container_name || '' }}
+                  </span>
                   <span v-else-if="cell.column.id === 'last_execution'">
                     {{ formatDateTime(row.original.last_execution) }}
                   </span>
@@ -529,6 +603,23 @@ th {
   color: var(--text-h);
   font-weight: 500;
   font-size: 14px;
+}
+
+th.type,
+td.type {
+  width: 44px;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+th.type select {
+  padding: 4px;
+  font-size: 12px;
+}
+
+.type-cell {
+  display: flex;
+  justify-content: center;
 }
 
 th.crontab,
