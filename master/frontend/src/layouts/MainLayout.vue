@@ -106,9 +106,11 @@ const links = [
 }
 
 .page {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
   text-align: left;
   padding: 24px;
 }

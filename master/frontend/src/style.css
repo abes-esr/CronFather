@@ -69,8 +69,11 @@
   }
 }
 
+html,
 body {
+  height: 100%;
   margin: 0;
+  overflow: hidden;
 }
 
 div {
@@ -116,6 +119,7 @@ code {
 
 #app {
   width: 100vw;
+  height: 100svh;
   margin: 0 auto;
   text-align: left;
   border-inline: 1px solid var(--border);

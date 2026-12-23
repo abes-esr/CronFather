@@ -319,12 +319,15 @@ function closeExecution() {
 .executions {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-height: 0;
   width: 100%;
 }
 
 .table-wrap {
   display: block;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -332,7 +335,8 @@ function closeExecution() {
 
 table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
 }
 
@@ -344,6 +348,9 @@ td {
 }
 
 th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
   background: var(--code-bg);
   color: var(--text-h);
   font-weight: 500;
