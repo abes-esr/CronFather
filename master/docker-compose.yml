@@ -16,7 +16,7 @@ services:
       retries: 10
 
   master:
-    image: cronfather-master:main
+    image: abesesr/cronfather-master:main
     container_name: cronfather-master
     restart: unless-stopped
     depends_on:
