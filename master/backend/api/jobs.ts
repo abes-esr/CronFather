@@ -18,7 +18,6 @@ export async function getJobs(filter?: {agentId?: number; applicationId?: number
             jobs.errorfile,
             jobs.application_id,
             jobs.agent_id,
-            jobs.supervision_file,
             applications.name AS application_name,
             applications.color AS application_color,
             (
@@ -70,7 +69,6 @@ export async function getJobDetails(id: number): Promise<JobDetails | null> {
             jobs.errorfile,
             jobs.application_id,
             jobs.agent_id,
-            jobs.supervision_file,
             applications.name AS application_name,
             applications.color AS application_color,
             agents.name AS agent_name,
@@ -96,6 +94,21 @@ export async function getJobDetails(id: number): Promise<JobDetails | null> {
 export async function getJobByTagName(tagName: string): Promise<Job | null> {
     const [job] = await db<Job[]>`SELECT * FROM jobs WHERE tag_name = ${tagName};`;
     return job ?? null;
+}
+
+export function jobTagSlug(tagName: string): string {
+    const trimmed = tagName.replace(/^\/+/, "");
+    const withoutSh = trimmed.toLowerCase().endsWith(".sh")
+        ? trimmed.slice(0, -3)
+        : trimmed;
+    return withoutSh.replaceAll("/", "_");
+}
+
+export async function getJobBySupervisionSlug(agentId: number, slug: string): Promise<Job | null> {
+    const jobs = await db<Job[]>`
+        SELECT * FROM jobs WHERE agent_id = ${agentId};
+    `;
+    return jobs.find(job => jobTagSlug(job.tag_name) === slug) ?? null;
 }
 
 export async function upsertJob(input: JobInput): Promise<{job: Job; created: boolean}> {
@@ -137,7 +150,6 @@ export async function registerJob(input: JobRegisterInput): Promise<{job: Job; c
         errorfile: input.errorfile,
         application_id: null,
         agent_id: input.agent_id,
-        supervision_file: input.supervision_file ?? "",
     });
     return {job, created: true};
 }
@@ -149,12 +161,11 @@ export async function createJob(input: JobInput): Promise<Job> {
         const [job] = await db<Job[]>`
             INSERT INTO jobs (
                 tag_name, display_name, description, crontab,
-                logfile, errorfile, application_id, agent_id, supervision_file
+                logfile, errorfile, application_id, agent_id
             )
             VALUES (
                 ${input.tag_name}, ${input.display_name}, ${input.description}, ${input.crontab},
-                ${input.logfile}, ${input.errorfile}, ${input.application_id}, ${input.agent_id},
-                ${input.supervision_file}
+                ${input.logfile}, ${input.errorfile}, ${input.application_id}, ${input.agent_id}
             )
             RETURNING *;
         `;
@@ -180,8 +191,7 @@ export async function updateJob(id: number, input: JobInput): Promise<Job | null
                 description = ${input.description},
                 crontab = ${input.crontab},
                 logfile = ${input.logfile},
-                errorfile = ${input.errorfile},
-                supervision_file = ${input.supervision_file}
+                errorfile = ${input.errorfile}
             WHERE id = ${id}
             RETURNING *;
         `;
@@ -195,14 +205,12 @@ export async function updateJob(id: number, input: JobInput): Promise<Job | null
 }
 
 export async function updateJobFromAgent(id: number, input: JobRegisterInput): Promise<Job | null> {
-    const supervisionFile = input.supervision_file === undefined ? null : input.supervision_file;
     const [job] = await db<Job[]>`
         UPDATE jobs
         SET
             crontab = ${input.crontab},
             logfile = ${input.logfile},
-            errorfile = ${input.errorfile},
-            supervision_file = COALESCE(${supervisionFile}, supervision_file)
+            errorfile = ${input.errorfile}
         WHERE id = ${id}
         RETURNING *;
     `;
@@ -241,7 +249,6 @@ export function parseJobPayload(body: unknown): Omit<JobInput, "agent_id"> | str
     const tag_name = readRequiredString(payload.tag_name);
     const display_name = readRequiredString(payload.display_name);
     const crontab = readRequiredString(payload.crontab);
-    const supervision_file = readRequiredString(payload.supervision_file);
     const application_id = readOptionalApplicationId(payload.application_id);
     if (application_id === "invalid") {
         return "Invalid application_id";
@@ -256,9 +263,6 @@ export function parseJobPayload(body: unknown): Omit<JobInput, "agent_id"> | str
     if (!crontab) {
         return "Invalid crontab";
     }
-    if (!supervision_file) {
-        return "Invalid supervision_file";
-    }
 
     return {
         tag_name,
@@ -268,7 +272,6 @@ export function parseJobPayload(body: unknown): Omit<JobInput, "agent_id"> | str
         logfile: readOptionalString(payload.logfile),
         errorfile: readOptionalString(payload.errorfile),
         application_id,
-        supervision_file,
     };
 }
 
@@ -294,9 +297,6 @@ export function parseJobRegisterPayload(body: unknown): Omit<JobRegisterInput, "
         errorfile: readOptionalString(payload.errorfile),
         description: readOptionalString(payload.description),
         ...(displayName ? {display_name: displayName} : {}),
-        ...(payload.supervision_file === undefined
-            ? {}
-            : {supervision_file: readOptionalString(payload.supervision_file) ?? ""}),
     };
 }
 
@@ -374,7 +374,6 @@ export interface Job {
     errorfile: string | null;
     application_id: number | null;
     agent_id: number;
-    supervision_file: string;
 };
 
 export interface JobListItem extends Job {
@@ -410,8 +409,7 @@ export function resolveJobFilePath(
 ): string | null {
     const logfile = job.logfile?.trim() || null;
     const errorfile = job.errorfile?.trim() || null;
-    const supervision = job.supervision_file?.trim() || null;
-    const allowed = [logfile, errorfile, supervision].filter((value): value is string => Boolean(value));
+    const allowed = [logfile, errorfile].filter((value): value is string => Boolean(value));
 
     const requested = path?.trim() ?? "";
     if (requested) {
@@ -425,10 +423,6 @@ export function resolveJobFilePath(
             break;
         case "errorfile":
             resolved = errorfile;
-            break;
-        case "supervision":
-        case "supervision_file":
-            resolved = supervision;
             break;
         default:
             return null;
@@ -451,7 +445,6 @@ export type JobInput = {
     errorfile: string | null;
     application_id: number | null;
     agent_id: number;
-    supervision_file: string;
 };
 
 export type JobRegisterInput = {
@@ -461,6 +454,5 @@ export type JobRegisterInput = {
     errorfile: string | null;
     description: string | null;
     display_name?: string;
-    supervision_file?: string;
     agent_id: number;
 };

@@ -1,6 +1,6 @@
 // Libs
 import {db} from "@/database/database";
-import {getJob} from "@/api/jobs";
+import {getJob, getJobBySupervisionSlug} from "@/api/jobs";
 
 // Params
 const JOB_STATUSES = ["success", "error", "pending", "blocked", "cancelled", "planned"] as const;
@@ -46,14 +46,31 @@ export async function getExecution(id: number): Promise<Execution | null> {
 }
 
 export async function createExecution(input: ExecutionInput): Promise<Execution> {
-    await assertJobOwnedByAgent(input.job_id, input.agent_id);
+    let jobId = input.job_id;
+    if (jobId != null) {
+        await assertJobOwnedByAgent(jobId, input.agent_id);
+    } else if (input.tag_slug) {
+        const job = await getJobBySupervisionSlug(input.agent_id, input.tag_slug);
+        if (!job) {
+            throw new Error("Job not found");
+        }
+        jobId = job.id;
+    } else {
+        throw new Error("Job not found");
+    }
 
     const [execution] = await db<Execution[]>`
-        INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive)
+        INSERT INTO executions (job_id, start_timestamp, status, pid, last_time_alive, supervision)
         VALUES (
-            ${input.job_id}, ${input.start_timestamp}, ${input.status},
-            ${input.pid}, ${input.last_time_alive}
+            ${jobId}, ${input.start_timestamp}, ${input.status},
+            ${input.pid}, ${input.last_time_alive}, ${input.supervision}
         )
+        ON CONFLICT (job_id, start_timestamp)
+        DO UPDATE SET
+            status = EXCLUDED.status,
+            pid = COALESCE(EXCLUDED.pid, executions.pid),
+            last_time_alive = COALESCE(EXCLUDED.last_time_alive, executions.last_time_alive),
+            supervision = COALESCE(EXCLUDED.supervision, executions.supervision)
         RETURNING *;
     `;
     if (!execution) {
@@ -68,7 +85,8 @@ export async function updateExecution(id: number, input: ExecutionUpdate): Promi
         SET
             status = COALESCE(${input.status}, status),
             pid = COALESCE(${input.pid}, pid),
-            last_time_alive = COALESCE(${input.last_time_alive}, last_time_alive)
+            last_time_alive = COALESCE(${input.last_time_alive}, last_time_alive),
+            supervision = COALESCE(${input.supervision}, supervision)
         WHERE id = ${id}
         RETURNING *;
     `;
@@ -99,15 +117,21 @@ export function parseExecutionCreatePayload(body: unknown): Omit<ExecutionInput,
         return "Invalid body";
     }
     const payload = body as Record<string, unknown>;
-    const job_id = Number(payload.job_id);
+    const tag_slug = typeof payload.tag_slug === "string" ? payload.tag_slug.trim() : "";
+    const hasJobId = payload.job_id !== undefined && payload.job_id !== null && payload.job_id !== "";
+    const job_id = hasJobId ? Number(payload.job_id) : null;
     const start_timestamp = readTimestamp(payload.start_timestamp);
     const status = readStatus(payload.status, "pending");
     const pid = readOptionalPid(payload.pid);
     const last_time_alive = payload.last_time_alive === undefined || payload.last_time_alive === null
         ? null
         : readTimestamp(payload.last_time_alive);
+    const supervision = readOptionalSupervision(payload.supervision);
 
-    if (!Number.isInteger(job_id) || job_id < 1) {
+    if (!tag_slug && (!Number.isInteger(job_id) || (job_id ?? 0) < 1)) {
+        return "Invalid job_id";
+    }
+    if (hasJobId && (!Number.isInteger(job_id) || (job_id ?? 0) < 1)) {
         return "Invalid job_id";
     }
     if (!start_timestamp) {
@@ -122,13 +146,18 @@ export function parseExecutionCreatePayload(body: unknown): Omit<ExecutionInput,
     if (payload.last_time_alive !== undefined && payload.last_time_alive !== null && !last_time_alive) {
         return "Invalid last_time_alive";
     }
+    if (supervision === "invalid") {
+        return "Invalid supervision";
+    }
 
     return {
         job_id,
+        tag_slug: tag_slug || null,
         start_timestamp,
         status,
         pid,
         last_time_alive,
+        supervision,
     };
 }
 
@@ -144,6 +173,9 @@ export function parseExecutionUpdatePayload(body: unknown): ExecutionUpdate | st
         : payload.last_time_alive === null
             ? null
             : readTimestamp(payload.last_time_alive);
+    const supervision = payload.supervision === undefined
+        ? null
+        : readOptionalSupervision(payload.supervision);
 
     if (payload.status !== undefined && !status) {
         return "Invalid status";
@@ -154,7 +186,16 @@ export function parseExecutionUpdatePayload(body: unknown): ExecutionUpdate | st
     if (payload.last_time_alive !== undefined && payload.last_time_alive !== null && !last_time_alive) {
         return "Invalid last_time_alive";
     }
-    if (status === null && pid === null && last_time_alive === null && payload.last_time_alive === undefined) {
+    if (supervision === "invalid") {
+        return "Invalid supervision";
+    }
+    if (
+        status === null
+        && pid === null
+        && last_time_alive === null
+        && payload.last_time_alive === undefined
+        && payload.supervision === undefined
+    ) {
         return "No fields to update";
     }
 
@@ -162,6 +203,7 @@ export function parseExecutionUpdatePayload(body: unknown): ExecutionUpdate | st
         status,
         pid,
         last_time_alive,
+        supervision: payload.supervision === undefined ? null : supervision,
     };
 }
 
@@ -177,6 +219,7 @@ async function listExecutions(limit: number, status?: JobStatus): Promise<Execut
             executions.status,
             executions.pid,
             executions.last_time_alive,
+            executions.supervision,
             jobs.tag_name,
             jobs.display_name,
             jobs.application_id,
@@ -217,6 +260,16 @@ function readStatus(value: unknown, fallback?: JobStatus): JobStatus | null {
     return (JOB_STATUSES as readonly string[]).includes(value) ? value as JobStatus : null;
 }
 
+function readOptionalSupervision(value: unknown): string | null | "invalid" {
+    if (value === undefined || value === null) {
+        return null;
+    }
+    if (typeof value !== "string") {
+        return "invalid";
+    }
+    return value;
+}
+
 function readOptionalPid(value: unknown): number | null | "invalid" {
     if (value === undefined || value === null || value === "") {
         return null;
@@ -237,6 +290,7 @@ export interface Execution {
     status: JobStatus;
     pid: number | null;
     last_time_alive: Date | null;
+    supervision: string | null;
 };
 
 export interface ExecutionWithJob extends Execution {
@@ -255,11 +309,13 @@ export interface ExecutionListItem extends Execution {
 };
 
 export type ExecutionInput = {
-    job_id: number;
+    job_id: number | null;
+    tag_slug: string | null;
     start_timestamp: Date;
     status: JobStatus;
     pid: number | null;
     last_time_alive: Date | null;
+    supervision: string | null;
     agent_id: number;
 };
 
@@ -267,4 +323,5 @@ export type ExecutionUpdate = {
     status: JobStatus | null;
     pid: number | null;
     last_time_alive: Date | null;
+    supervision: string | null;
 };

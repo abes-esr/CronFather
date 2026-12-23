@@ -137,8 +137,6 @@ pub struct RegisterJob {
     pub description: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub supervision_file: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -150,7 +148,6 @@ pub struct UpsertJob {
     pub logfile: Option<String>,
     pub errorfile: Option<String>,
     pub application_id: Option<i32>,
-    pub supervision_file: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -164,7 +161,6 @@ pub struct Job {
     pub errorfile: Option<String>,
     pub application_id: Option<i32>,
     pub agent_id: i32,
-    pub supervision_file: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -180,7 +176,10 @@ pub enum JobStatus {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct CreateExecution {
-    pub job_id: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub job_id: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag_slug: Option<String>,
     pub start_timestamp: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<JobStatus>,
@@ -188,6 +187,8 @@ pub struct CreateExecution {
     pub pid: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_time_alive: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub supervision: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -208,6 +209,8 @@ pub struct Execution {
     pub status: JobStatus,
     pub pid: Option<i32>,
     pub last_time_alive: Option<String>,
+    #[serde(default)]
+    pub supervision: Option<String>,
 }
 
 pub fn is_auth_error(error: &Error) -> bool {

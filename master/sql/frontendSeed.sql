@@ -14,7 +14,7 @@ INSERT INTO agents (name, host, last_update, last_response) VALUES
 
 INSERT INTO jobs (
     tag_name, display_name, description, crontab,
-    logfile, errorfile, application_id, agent_id, supervision_file
+    logfile, errorfile, application_id, agent_id
 )
 SELECT
     'demo-theses-harvest',
@@ -24,15 +24,14 @@ SELECT
     '/var/log/theses-harvest.log',
     '/var/log/theses-harvest.err',
     a.id,
-    ag.id,
-    '/var/run/theses-harvest.sup'
+    ag.id
 FROM applications a
 JOIN agents ag ON ag.host = 'demo-theses-prod.local'
 WHERE a.name = 'Theses';
 
 INSERT INTO jobs (
     tag_name, display_name, description, crontab,
-    logfile, errorfile, application_id, agent_id, supervision_file
+    logfile, errorfile, application_id, agent_id
 )
 SELECT
     'demo-theses-index',
@@ -42,15 +41,14 @@ SELECT
     '/var/log/theses-index.log',
     '/var/log/theses-index.err',
     a.id,
-    ag.id,
-    '/var/run/theses-index.sup'
+    ag.id
 FROM applications a
 JOIN agents ag ON ag.host = 'demo-theses-dev.local'
 WHERE a.name = 'Theses';
 
 INSERT INTO jobs (
     tag_name, display_name, description, crontab,
-    logfile, errorfile, application_id, agent_id, supervision_file
+    logfile, errorfile, application_id, agent_id
 )
 SELECT
     'demo-star-import',
@@ -60,15 +58,14 @@ SELECT
     '/var/log/star-import.log',
     '/var/log/star-import.err',
     a.id,
-    ag.id,
-    '/var/run/star-import.sup'
+    ag.id
 FROM applications a
 JOIN agents ag ON ag.host = 'demo-starstep-prod.local'
 WHERE a.name = 'STAR STEP';
 
 INSERT INTO jobs (
     tag_name, display_name, description, crontab,
-    logfile, errorfile, application_id, agent_id, supervision_file
+    logfile, errorfile, application_id, agent_id
 )
 SELECT
     'demo-star-export',
@@ -78,15 +75,14 @@ SELECT
     NULL,
     NULL,
     a.id,
-    ag.id,
-    '/var/run/star-export.sup'
+    ag.id
 FROM applications a
 JOIN agents ag ON ag.host = 'demo-starstep-dev.local'
 WHERE a.name = 'STAR STEP';
 
 INSERT INTO jobs (
     tag_name, display_name, description, crontab,
-    logfile, errorfile, application_id, agent_id, supervision_file
+    logfile, errorfile, application_id, agent_id
 )
 SELECT
     'demo-degat-sync',
@@ -96,15 +92,14 @@ SELECT
     '/var/log/degat-sync.log',
     '/var/log/degat-sync.err',
     a.id,
-    ag.id,
-    '/var/run/degat-sync.sup'
+    ag.id
 FROM applications a
 JOIN agents ag ON ag.host = 'demo-degat-prod.local'
 WHERE a.name = 'Dégat dégat';
 
 INSERT INTO jobs (
     tag_name, display_name, description, crontab,
-    logfile, errorfile, application_id, agent_id, supervision_file
+    logfile, errorfile, application_id, agent_id
 )
 SELECT
     'demo-degat-cleanup',
@@ -114,8 +109,7 @@ SELECT
     '/var/log/degat-cleanup.log',
     NULL,
     a.id,
-    ag.id,
-    '/var/run/degat-cleanup.sup'
+    ag.id
 FROM applications a
 JOIN agents ag ON ag.host = 'demo-degat-prod.local'
 WHERE a.name = 'Dégat dégat';

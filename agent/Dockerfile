@@ -12,5 +12,6 @@ COPY --from=build /lib/ld-musl-*.so.1 /lib/
 COPY --from=build /cronfather-agent /cronfather-agent
 ENV DOCKER_HOST=unix:///var/run/docker.sock \
     CRONFATHER_CRONTAB_SYNC_INTERVAL_SECS=3600 \
+    CRONFATHER_SUPERVISION_INTERVAL_SECS=30 \
     RUST_LOG=info
 ENTRYPOINT ["/cronfather-agent"]

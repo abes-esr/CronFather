@@ -3,7 +3,7 @@ import {acquireTestServer, assertTestServerHealthy, releaseTestServer, TEST_API_
 import {setupTestDatabase, teardownTestDatabase} from "../scripts/testDatabase";
 import {afterAll, beforeAll, describe, expect, test} from "bun:test";
 import {AGENTS, initCache} from "@/cache";
-import {isAllowedJobFilePath, resolveJobFilePath} from "@/api/jobs";
+import {isAllowedJobFilePath, jobTagSlug, resolveJobFilePath} from "@/api/jobs";
 
 // CONF
 const API_URL = TEST_API_URL;
@@ -178,6 +178,7 @@ describe("+ API routes tests", () => {
                     status: "pending",
                     pid: 1234,
                     last_time_alive: null,
+                    supervision: null,
                     tag_name: "gamma-job",
                     display_name: "Gamma job",
                 });
@@ -619,7 +620,6 @@ describe("+ API routes tests", () => {
             crontab: "0 * * * *",
             logfile: "/tmp/alpha.log",
             errorfile: "/tmp/alpha.err",
-            supervision_file: "/tmp/alpha.sup",
         };
 
         describe("GET /api/v1/jobs", () => {
@@ -640,13 +640,12 @@ describe("+ API routes tests", () => {
                     display_name: "Gamma job",
                     description: null,
                     crontab: "* * * * *",
-                    logfile: null,
+                    logfile: "/tmp/gamma.log",
                     errorfile: null,
                     application_id: 3,
                     application_name: "Gamma",
                     application_color: null,
                     agent_id: 1,
-                    supervision_file: "/tmp/gamma.sup",
                 });
                 expect(new Date(jobs[0]!.last_execution as string).toISOString()).toBe("2026-01-01T10:00:00.000Z");
                 const next = new Date(jobs[0]!.next_execution as string);
@@ -672,14 +671,13 @@ describe("+ API routes tests", () => {
                     display_name: "Gamma job",
                     description: null,
                     crontab: "* * * * *",
-                    logfile: null,
+                    logfile: "/tmp/gamma.log",
                     errorfile: null,
                     application_id: 3,
                     application_name: "Gamma",
                     application_color: null,
                     agent_id: 1,
                     agent_name: "Agent 1",
-                    supervision_file: "/tmp/gamma.sup",
                 });
                 expect(new Date(job.last_execution as string).toISOString()).toBe("2026-01-01T10:00:00.000Z");
                 const next = new Date(job.next_execution as string);
@@ -702,21 +700,21 @@ describe("+ API routes tests", () => {
 
         describe("GET /api/v1/jobs/:id/file", () => {
             test("Returns offline when the agent is not connected", async () => {
-                const res = await fetch(`${API_URL}/api/v1/jobs/1/file?kind=supervision_file`);
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/file?kind=logfile`);
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual({
                     ok: false,
-                    path: "/tmp/gamma.sup",
+                    path: "/tmp/gamma.log",
                     error: "Agent hors ligne",
                 });
             });
 
             test("Accepts a path that belongs to the job", async () => {
-                const res = await fetch(`${API_URL}/api/v1/jobs/1/file?path=${encodeURIComponent("/tmp/gamma.sup")}`);
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/file?path=${encodeURIComponent("/tmp/gamma.log")}`);
                 expect(res.status).toBe(200);
                 expect(await res.json()).toEqual({
                     ok: false,
-                    path: "/tmp/gamma.sup",
+                    path: "/tmp/gamma.log",
                     error: "Agent hors ligne",
                 });
             });
@@ -752,15 +750,20 @@ describe("+ API routes tests", () => {
                     errorfile: "/tmp/job.error",
                     application_id: null,
                     agent_id: 1,
-                    supervision_file: "/tmp/gamma.sup",
                 };
                 expect(resolveJobFilePath(job, "logfile")).toBeNull();
                 expect(resolveJobFilePath(job, "errorfile")).toBe("/tmp/job.error");
-                expect(resolveJobFilePath(job, "supervision_file")).toBe("/tmp/gamma.sup");
+                expect(resolveJobFilePath(job, "supervision_file")).toBeNull();
+            });
+
+            test("jobTagSlug replaces slashes and strips .sh", () => {
+                expect(jobTagSlug("/public/CRON/JOB.sh")).toBe("public_CRON_JOB");
+                expect(jobTagSlug("public/CRON/JOB.sh")).toBe("public_CRON_JOB");
+                expect(jobTagSlug("cronfather-mock")).toBe("cronfather-mock");
             });
 
             test("Rejects a kind that is not set on the job", async () => {
-                const res = await fetch(`${API_URL}/api/v1/jobs/1/file?kind=logfile`);
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/file?kind=errorfile`);
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("File not set");
             });
@@ -834,7 +837,6 @@ describe("+ API routes tests", () => {
                     errorfile: "/tmp/alpha.err",
                     application_id: null,
                     agent_id: 1,
-                    supervision_file: "/tmp/alpha.sup",
                 });
             });
 
@@ -866,7 +868,6 @@ describe("+ API routes tests", () => {
                     errorfile: "/tmp/alpha.err",
                     application_id: null,
                     agent_id: 1,
-                    supervision_file: "/tmp/alpha.sup",
                 });
             });
 
@@ -888,7 +889,6 @@ describe("+ API routes tests", () => {
                         display_name: "Hijacked",
                         crontab: "* * * * *",
                         application_id: 3,
-                        supervision_file: "/tmp/gamma.sup",
                     }),
                 });
                 expect(res.status).toBe(403);
@@ -965,7 +965,6 @@ describe("+ API routes tests", () => {
                     errorfile: "/var/log/sync.err",
                     application_id: null,
                     agent_id: 1,
-                    supervision_file: "",
                 });
             });
 
@@ -1003,7 +1002,6 @@ describe("+ API routes tests", () => {
                         errorfile: "/var/log/keep.err",
                         description: "docker run --name crontab-keep-ui image --updated",
                         display_name: "should-not-apply",
-                        supervision_file: "/tmp/keep.sup",
                     }),
                 });
                 expect(res.status).toBe(200);
@@ -1017,7 +1015,6 @@ describe("+ API routes tests", () => {
                     errorfile: "/var/log/keep.err",
                     application_id: 1,
                     agent_id: 1,
-                    supervision_file: "/tmp/keep.sup",
                 });
             });
 
@@ -1067,7 +1064,6 @@ describe("+ API routes tests", () => {
                         tag_name: "gamma-job",
                         display_name: "Gamma job updated",
                         crontab: "5 * * * *",
-                        supervision_file: "/tmp/gamma.sup",
                     }),
                 });
                 expect(res.status).toBe(200);
@@ -1081,7 +1077,6 @@ describe("+ API routes tests", () => {
                     errorfile: null,
                     application_id: 3,
                     agent_id: 1,
-                    supervision_file: "/tmp/gamma.sup",
                 });
             });
 
@@ -1103,7 +1098,6 @@ describe("+ API routes tests", () => {
                         display_name: "Hijacked",
                         crontab: "* * * * *",
                         application_id: 3,
-                        supervision_file: "/tmp/gamma.sup",
                     }),
                 });
                 expect(res.status).toBe(403);
@@ -1119,7 +1113,6 @@ describe("+ API routes tests", () => {
                         display_name: "Nope",
                         crontab: "* * * * *",
                         application_id: 3,
-                        supervision_file: "/tmp/gamma.sup",
                     }),
                 });
                 expect(res.status).toBe(401);
@@ -1134,7 +1127,6 @@ describe("+ API routes tests", () => {
                         display_name: "Missing",
                         crontab: "* * * * *",
                         application_id: 1,
-                        supervision_file: "/tmp/missing.sup",
                     }),
                 });
                 expect(res.status).toBe(404);
@@ -1152,7 +1144,6 @@ describe("+ API routes tests", () => {
                         display_name: "Gamma via patch",
                         crontab: "10 * * * *",
                         application_id: 3,
-                        supervision_file: "/tmp/gamma.sup",
                     }),
                 });
                 expect(res.status).toBe(200);
@@ -1184,7 +1175,6 @@ describe("+ API routes tests", () => {
                     errorfile: null,
                     application_id: 1,
                     agent_id: 1,
-                    supervision_file: "/tmp/gamma.sup",
                 });
             });
 
@@ -1276,7 +1266,6 @@ describe("+ API routes tests", () => {
             tag_name: "exec-job",
             display_name: "Exec job",
             crontab: "* * * * *",
-            supervision_file: "/tmp/exec.sup",
         };
         let ownedJobId: number;
         let ownedExecutionId: number | string;
@@ -1310,6 +1299,7 @@ describe("+ API routes tests", () => {
                     status: "pending",
                     pid: 1234,
                     last_time_alive: null,
+                    supervision: null,
                     tag_name: null,
                     display_name: null,
                     application_id: null,
@@ -1337,7 +1327,6 @@ describe("+ API routes tests", () => {
                         tag_name: "error-list-job",
                         display_name: "Error list job",
                         crontab: "* * * * *",
-                        supervision_file: "/tmp/error-list.sup",
                     }),
                 });
                 expect(jobRes.status).toBe(201);
@@ -1461,6 +1450,7 @@ describe("+ API routes tests", () => {
                     status: string;
                     pid: number | null;
                     last_time_alive: string | null;
+                    supervision: string | null;
                 };
                 ownedExecutionId = execution.id;
                 expect(Number(execution.id)).toBeGreaterThan(0);
@@ -1468,7 +1458,108 @@ describe("+ API routes tests", () => {
                 expect(execution.status).toBe("pending");
                 expect(execution.pid).toBe(4242);
                 expect(execution.last_time_alive).toBeNull();
+                expect(execution.supervision).toBeNull();
                 expect(new Date(execution.start_timestamp).toISOString()).toBe("2026-02-01T10:00:00.000Z");
+            });
+
+            test("Creates an execution from a supervision tag_slug", async () => {
+                const jobRes = await fetch(`${API_URL}/api/v1/jobs`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_name: "/public/CRON/JOB.sh",
+                        display_name: "Public cron job",
+                        crontab: "* * * * *",
+                    }),
+                });
+                expect(jobRes.status).toBe(201);
+                const job = await jobRes.json() as {id: number};
+
+                const res = await fetch(`${API_URL}/api/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_slug: "public_CRON_JOB",
+                        start_timestamp: "2026-12-23T10:06:55.659Z",
+                        status: "pending",
+                        pid: 26665169,
+                        supervision: "2026-12-23T10:06:55.659Z;START;26665169\n",
+                    }),
+                });
+                expect(res.status).toBe(201);
+                const execution = await res.json() as {
+                    id: number | string;
+                    job_id: number;
+                    status: string;
+                    pid: number | null;
+                    supervision: string | null;
+                };
+                expect(execution.job_id).toBe(job.id);
+                expect(execution.status).toBe("pending");
+                expect(execution.pid).toBe(26665169);
+                expect(execution.supervision).toBe("2026-12-23T10:06:55.659Z;START;26665169\n");
+            });
+
+            test("Upserts an execution on the same job_id and start_timestamp", async () => {
+                const jobRes = await fetch(`${API_URL}/api/v1/jobs`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_name: "exec-upsert-job",
+                        display_name: "Exec upsert job",
+                        crontab: "* * * * *",
+                    }),
+                });
+                expect(jobRes.status).toBe(201);
+                const job = await jobRes.json() as {id: number};
+
+                const first = await fetch(`${API_URL}/api/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        job_id: job.id,
+                        start_timestamp: "2026-04-01T10:00:00Z",
+                        status: "pending",
+                        pid: 7,
+                        supervision: "start",
+                    }),
+                });
+                expect(first.status).toBe(201);
+                const original = await first.json() as {id: number | string; status: string};
+
+                const second = await fetch(`${API_URL}/api/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        job_id: job.id,
+                        start_timestamp: "2026-04-01T10:00:00Z",
+                        status: "success",
+                        pid: 7,
+                        supervision: "start\nend",
+                    }),
+                });
+                expect(second.status).toBe(201);
+                const updated = await second.json() as {
+                    id: number | string;
+                    status: string;
+                    supervision: string | null;
+                };
+                expect(Number(updated.id)).toBe(Number(original.id));
+                expect(updated.status).toBe("success");
+                expect(updated.supervision).toBe("start\nend");
+            });
+
+            test("Rejects an unknown tag_slug", async () => {
+                const res = await fetch(`${API_URL}/api/v1/executions`, {
+                    method: "POST",
+                    headers: ownerHeaders,
+                    body: JSON.stringify({
+                        tag_slug: "missing_slug",
+                        start_timestamp: "2026-12-23T10:06:55.659Z",
+                    }),
+                });
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("Job not found");
             });
 
             test("Rejects creating an execution for another agent's job", async () => {
@@ -1488,7 +1579,6 @@ describe("+ API routes tests", () => {
                         tag_name: "exec-intruder-job",
                         display_name: "Intruder job",
                         crontab: "* * * * *",
-                        supervision_file: "/tmp/exec-intruder.sup",
                     }),
                 });
                 const job = await jobRes.json() as {id: number};
@@ -1584,7 +1674,6 @@ describe("+ API routes tests", () => {
                         tag_name: "empty-exec-job",
                         display_name: "Empty exec job",
                         crontab: "* * * * *",
-                        supervision_file: "/tmp/empty-exec.sup",
                     }),
                 });
                 const job = await jobRes.json() as {id: number};

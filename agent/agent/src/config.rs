@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const DEFAULT_CRONTAB_SYNC_INTERVAL_SECS: u64 = 3600;
+pub const DEFAULT_SUPERVISION_INTERVAL_SECS: u64 = 30;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
@@ -21,6 +22,8 @@ pub struct Config {
     pub name: String,
     pub crontab_path: Option<PathBuf>,
     pub crontab_sync_interval: Duration,
+    pub supervision_folder: Option<PathBuf>,
+    pub supervision_interval: Duration,
 }
 
 impl Config {
@@ -33,6 +36,13 @@ impl Config {
         let crontab_sync_interval = Duration::from_secs(parse_interval_secs(
             optional("CRONFATHER_CRONTAB_SYNC_INTERVAL_SECS").as_deref(),
             DEFAULT_CRONTAB_SYNC_INTERVAL_SECS,
+            "CRONFATHER_CRONTAB_SYNC_INTERVAL_SECS",
+        )?);
+        let supervision_folder = optional("CRONFATHER_SUPERVISION_FOLDER").map(PathBuf::from);
+        let supervision_interval = Duration::from_secs(parse_interval_secs(
+            optional("CRONFATHER_SUPERVISION_INTERVAL_SECS").as_deref(),
+            DEFAULT_SUPERVISION_INTERVAL_SECS,
+            "CRONFATHER_SUPERVISION_INTERVAL_SECS",
         )?);
         Ok(Self {
             master_url,
@@ -40,19 +50,23 @@ impl Config {
             name,
             crontab_path,
             crontab_sync_interval,
+            supervision_folder,
+            supervision_interval,
         })
     }
 }
 
-pub fn parse_interval_secs(value: Option<&str>, default: u64) -> Result<u64, ConfigError> {
+pub fn parse_interval_secs(
+    value: Option<&str>,
+    default: u64,
+    key: &'static str,
+) -> Result<u64, ConfigError> {
     let Some(raw) = value else {
         return Ok(default);
     };
-    let parsed = raw
-        .parse::<u64>()
-        .map_err(|_| ConfigError::Invalid("CRONFATHER_CRONTAB_SYNC_INTERVAL_SECS"))?;
+    let parsed = raw.parse::<u64>().map_err(|_| ConfigError::Invalid(key))?;
     if parsed == 0 {
-        return Err(ConfigError::Invalid("CRONFATHER_CRONTAB_SYNC_INTERVAL_SECS"));
+        return Err(ConfigError::Invalid(key));
     }
     Ok(parsed)
 }
@@ -90,19 +104,19 @@ mod tests {
     #[test]
     fn interval_defaults_when_unset() {
         assert_eq!(
-            parse_interval_secs(None, DEFAULT_CRONTAB_SYNC_INTERVAL_SECS).unwrap(),
+            parse_interval_secs(None, DEFAULT_CRONTAB_SYNC_INTERVAL_SECS, "INTERVAL").unwrap(),
             3600
         );
     }
 
     #[test]
     fn interval_parses_positive_seconds() {
-        assert_eq!(parse_interval_secs(Some("90"), 3600).unwrap(), 90);
+        assert_eq!(parse_interval_secs(Some("90"), 3600, "INTERVAL").unwrap(), 90);
     }
 
     #[test]
     fn interval_rejects_zero_and_invalid() {
-        assert!(parse_interval_secs(Some("0"), 3600).is_err());
-        assert!(parse_interval_secs(Some("nope"), 3600).is_err());
+        assert!(parse_interval_secs(Some("0"), 3600, "INTERVAL").is_err());
+        assert!(parse_interval_secs(Some("nope"), 3600, "INTERVAL").is_err());
     }
 }

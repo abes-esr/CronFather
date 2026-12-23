@@ -11,6 +11,8 @@ services:
       CRONFATHER_NAME: cron-host-1
       CRONFATHER_CRONTAB_PATH: /crontab
       CRONFATHER_CRONTAB_SYNC_INTERVAL_SECS: "3600"
+      CRONFATHER_SUPERVISION_FOLDER: /supervision
+      CRONFATHER_SUPERVISION_INTERVAL_SECS: "30"
       DOCKER_HOST: unix:///var/run/docker.sock
       RUST_LOG: info
       USER: deploy
@@ -25,3 +27,5 @@ services:
       # Spool lookup (unset CRONFATHER_CRONTAB_PATH, keep USER in sync):
       # - /var/spool/cron/crontabs:/var/spool/cron/crontabs:ro
       # - /var/spool/cron:/var/spool/cron:ro
+      # Supervision files written by batch jobs:
+      # - /public/CRON/SUP:/supervision

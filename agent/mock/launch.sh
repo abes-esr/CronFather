@@ -14,6 +14,9 @@ Build and run the CronFather mock crontab container.
 The local agent watches containers labelled cronfather.watch=true and
 registers the crontab jobs against the master.
 
+job.sh writes per-run .sup files into /public/CRON/SUP (mounted from the
+host) so the agent can ingest executions.
+
 Usage: ./launch.sh [options]
 
   --name <name>   Container name (default: cronfather-mock)
@@ -63,7 +66,16 @@ if docker inspect "$name" >/dev/null 2>&1; then
     docker rm -f "$name" >/dev/null
 fi
 
-run_args=(--rm --name "$name")
+mkdir -p /public/CRON/SUP
+
+run_args=(
+    --rm
+    --name "$name"
+    --hostname "$name"
+    -e "CRONFATHER_JOB_TAG=${name}"
+    -e CRONFATHER_SUPERVISION_DIR=/public/CRON/SUP
+    -v /public/CRON/SUP:/public/CRON/SUP
+)
 if [[ "$detach" -eq 1 ]]; then
     run_args+=(-d)
 fi

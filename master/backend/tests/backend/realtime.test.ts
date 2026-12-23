@@ -178,18 +178,18 @@ describe("+ Socket.IO agent ping", () => {
     test("Reads a job file from the targeted agent", async () => {
         const socket = await connectAgent("agent-1.local", {
             onReadFile: payload => {
-                if (payload.path === "/tmp/gamma.sup") {
+                if (payload.path === "/tmp/gamma.log") {
                     return {ok: true, content: "alive"};
                 }
                 return {ok: false, error: "Fichier introuvable"};
             },
         });
 
-        const res = await fetch(`${API_URL}/api/v1/jobs/1/file?kind=supervision_file`);
+        const res = await fetch(`${API_URL}/api/v1/jobs/1/file?kind=logfile`);
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({
             ok: true,
-            path: "/tmp/gamma.sup",
+            path: "/tmp/gamma.log",
             content: "alive",
         });
         socket.close();
@@ -218,11 +218,11 @@ describe("+ Socket.IO agent ping", () => {
             onReadFile: () => ({ok: false, error: "Fichier introuvable"}),
         });
 
-        const res = await fetch(`${API_URL}/api/v1/jobs/1/file?kind=supervision_file`);
+        const res = await fetch(`${API_URL}/api/v1/jobs/1/file?kind=logfile`);
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({
             ok: false,
-            path: "/tmp/gamma.sup",
+            path: "/tmp/gamma.log",
             error: "Fichier introuvable",
         });
         socket.close();

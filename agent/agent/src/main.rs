@@ -2,6 +2,7 @@ mod config;
 mod crontab;
 mod docker;
 mod realtime;
+mod supervision;
 
 use config::Config;
 use cronfather_client::{Client, RegisterJob};
@@ -39,6 +40,26 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     tokio::spawn(async move {
         realtime::maintain_connection(&master_url, &host, Some(fetch_tx)).await;
     });
+
+    if let Some(folder) = config.supervision_folder.clone() {
+        let client = client.clone();
+        let interval = config.supervision_interval;
+        tracing::info!(
+            folder = %folder.display(),
+            interval_secs = interval.as_secs(),
+            "starting supervision ingest loop"
+        );
+        tokio::spawn(async move {
+            loop {
+                if let Err(error) = supervision::ingest_supervision_dir(&client, &folder).await {
+                    tracing::warn!(%error, folder = %folder.display(), "supervision scan failed");
+                }
+                tokio::time::sleep(interval).await;
+            }
+        });
+    } else {
+        tracing::warn!("CRONFATHER_SUPERVISION_FOLDER is unset, skipping supervision ingest");
+    }
 
     if let Err(error) = sync_once(&config, &client).await {
         tracing::error!(%error, "sync failed");
@@ -150,7 +171,6 @@ async fn register_cron_job(client: &Client, job: &CronJob, docker_tag: Option<&s
         errorfile: job.errorfile.clone(),
         description: Some(job.command.clone()),
         display_name: Some(display_name),
-        supervision_file: None,
     };
     match client.register_job(&payload).await {
         Ok(registered) => tracing::info!(
