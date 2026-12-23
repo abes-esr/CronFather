@@ -388,6 +388,21 @@ export interface JobDetails extends JobListItem {
     agent_name: string | null;
 };
 
+export function isAllowedJobFilePath(path: string): boolean {
+    const value = path.trim();
+    if (!value || value.includes("\0")) {
+        return false;
+    }
+    if (value.startsWith("./") || value.startsWith("../")) {
+        return false;
+    }
+    if (value.split(/[\\/]/).some(part => part === "." || part === "..")) {
+        return false;
+    }
+    const lower = value.toLowerCase();
+    return lower.endsWith(".log") || lower.endsWith(".sup") || lower.endsWith(".error");
+}
+
 export function resolveJobFilePath(
     job: Job,
     kind?: string | null,
@@ -400,20 +415,25 @@ export function resolveJobFilePath(
 
     const requested = path?.trim() ?? "";
     if (requested) {
-        return allowed.includes(requested) ? requested : null;
+        return allowed.includes(requested) && isAllowedJobFilePath(requested) ? requested : null;
     }
 
+    let resolved: string | null = null;
     switch (kind?.trim()) {
         case "logfile":
-            return logfile;
+            resolved = logfile;
+            break;
         case "errorfile":
-            return errorfile;
+            resolved = errorfile;
+            break;
         case "supervision":
         case "supervision_file":
-            return supervision;
+            resolved = supervision;
+            break;
         default:
             return null;
     }
+    return resolved && isAllowedJobFilePath(resolved) ? resolved : null;
 }
 
 export type JobSettingsInput = {

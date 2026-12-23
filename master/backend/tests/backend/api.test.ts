@@ -3,6 +3,7 @@ import {acquireTestServer, assertTestServerHealthy, releaseTestServer, TEST_API_
 import {setupTestDatabase, teardownTestDatabase} from "../scripts/testDatabase";
 import {afterAll, beforeAll, describe, expect, test} from "bun:test";
 import {AGENTS, initCache} from "@/cache";
+import {isAllowedJobFilePath, resolveJobFilePath} from "@/api/jobs";
 
 // CONF
 const API_URL = TEST_API_URL;
@@ -724,6 +725,38 @@ describe("+ API routes tests", () => {
                 const res = await fetch(`${API_URL}/api/v1/jobs/1/file?path=/etc/passwd`);
                 expect(res.status).toBe(400);
                 expect(await res.text()).toBe("File not allowed");
+            });
+
+            test("Rejects a relative traversal path", async () => {
+                const res = await fetch(`${API_URL}/api/v1/jobs/1/file?path=${encodeURIComponent("../tmp/gamma.sup")}`);
+                expect(res.status).toBe(400);
+                expect(await res.text()).toBe("File not allowed");
+            });
+
+            test("Allows only .log, .sup and .error job files", () => {
+                expect(isAllowedJobFilePath("/tmp/gamma.sup")).toBe(true);
+                expect(isAllowedJobFilePath("/var/log/job.log")).toBe(true);
+                expect(isAllowedJobFilePath("/tmp/job.error")).toBe(true);
+                expect(isAllowedJobFilePath("./job.log")).toBe(false);
+                expect(isAllowedJobFilePath("../job.log")).toBe(false);
+                expect(isAllowedJobFilePath("../job.error")).toBe(false);
+                expect(isAllowedJobFilePath("/tmp/../etc/passwd.log")).toBe(false);
+                expect(isAllowedJobFilePath("/etc/passwd")).toBe(false);
+                const job = {
+                    id: 1,
+                    tag_name: "x",
+                    display_name: "x",
+                    description: null,
+                    crontab: "* * * * *",
+                    logfile: "../secret.log",
+                    errorfile: "/tmp/job.error",
+                    application_id: null,
+                    agent_id: 1,
+                    supervision_file: "/tmp/gamma.sup",
+                };
+                expect(resolveJobFilePath(job, "logfile")).toBeNull();
+                expect(resolveJobFilePath(job, "errorfile")).toBe("/tmp/job.error");
+                expect(resolveJobFilePath(job, "supervision_file")).toBe("/tmp/gamma.sup");
             });
 
             test("Rejects a kind that is not set on the job", async () => {

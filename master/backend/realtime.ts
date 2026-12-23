@@ -1,6 +1,7 @@
 import {Server as Engine} from "@socket.io/bun-engine";
 import {Server, type Socket} from "socket.io";
 import {recordAgentResponse} from "@/api/agents";
+import {isAllowedJobFilePath} from "@/api/jobs";
 import {AGENTS} from "@/cache";
 
 
@@ -72,6 +73,9 @@ export async function requestAgentFile(
     path: string,
     lines = AGENT_FILE_TAIL_LINES,
 ): Promise<AgentFileResult> {
+    if (!isAllowedJobFilePath(path)) {
+        return {ok: false, path, error: "Chemin invalide"};
+    }
     if (!io) {
         return {ok: false, path, error: "Agent hors ligne"};
     }

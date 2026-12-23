@@ -155,8 +155,23 @@ pub enum FileReadError {
     Invalid,
 }
 
-pub async fn read_tail(path: &str, max_lines: usize) -> Result<String, FileReadError> {
+pub fn is_allowed_log_path(path: &str) -> bool {
+    let path = path.trim();
     if path.is_empty() || path.contains('\0') {
+        return false;
+    }
+    if path.starts_with("./") || path.starts_with("../") {
+        return false;
+    }
+    if path.split(['/', '\\']).any(|part| part == "." || part == "..") {
+        return false;
+    }
+    let lower = path.to_ascii_lowercase();
+    lower.ends_with(".log") || lower.ends_with(".sup") || lower.ends_with(".error")
+}
+
+pub async fn read_tail(path: &str, max_lines: usize) -> Result<String, FileReadError> {
+    if !is_allowed_log_path(path) {
         return Err(FileReadError::Invalid);
     }
     let path = Path::new(path);
@@ -369,6 +384,21 @@ mod tests {
         worker.await.unwrap();
     }
 
+    #[test]
+    fn allows_only_log_and_sup_without_relative_segments() {
+        assert!(is_allowed_log_path("/var/log/job.log"));
+        assert!(is_allowed_log_path("/tmp/gamma.sup"));
+        assert!(is_allowed_log_path("/tmp/job.error"));
+        assert!(is_allowed_log_path("/tmp/Job.LOG"));
+        assert!(!is_allowed_log_path("./job.log"));
+        assert!(!is_allowed_log_path("../job.log"));
+        assert!(!is_allowed_log_path("/tmp/../etc/passwd.log"));
+        assert!(!is_allowed_log_path("/tmp/./job.log"));
+        assert!(!is_allowed_log_path("/etc/passwd"));
+        assert!(!is_allowed_log_path("/tmp/notes.txt"));
+        assert!(!is_allowed_log_path(""));
+    }
+
     #[tokio::test]
     async fn tail_returns_last_lines() {
         let path = std::env::temp_dir().join(format!(
@@ -387,5 +417,27 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(error, FileReadError::NotFound);
+    }
+
+    #[tokio::test]
+    async fn tail_rejects_disallowed_paths_before_io() {
+        assert_eq!(
+            read_tail("../secret.log", 10).await.unwrap_err(),
+            FileReadError::Invalid
+        );
+        assert_eq!(
+            read_tail("./app.log", 10).await.unwrap_err(),
+            FileReadError::Invalid
+        );
+        let txt = std::env::temp_dir().join(format!(
+            "cronfather-tail-{}.txt",
+            std::process::id()
+        ));
+        tokio::fs::write(&txt, "nope\n").await.unwrap();
+        assert_eq!(
+            read_tail(txt.to_str().unwrap(), 10).await.unwrap_err(),
+            FileReadError::Invalid
+        );
+        tokio::fs::remove_file(&txt).await.ok();
     }
 }

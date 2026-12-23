@@ -3,7 +3,7 @@ import {setupTestDatabase, teardownTestDatabase} from "../scripts/testDatabase";
 import {afterAll, beforeAll, describe, expect, test} from "bun:test";
 import {io as ioc} from "socket.io-client";
 import {initCache} from "@/cache";
-import {agentRoom, emitToAgent, getIo, pingConnectedAgents, SOCKET_IO_PATH} from "@/realtime";
+import {agentRoom, emitToAgent, getIo, pingConnectedAgents, requestAgentFile, SOCKET_IO_PATH} from "@/realtime";
 import {recordAgentResponse} from "@/api/agents";
 
 
@@ -157,6 +157,21 @@ describe("+ Socket.IO agent ping", () => {
         expect(await agentLastResponse(1)).toBe(otherBefore);
 
         other.close();
+        socket.close();
+    });
+
+    test("Does not emit read_file for a disallowed path", async () => {
+        let readPath: string | undefined;
+        const socket = await connectAgent("agent-1.local", {
+            onReadFile: payload => {
+                readPath = payload.path;
+                return {ok: true, content: "should-not-read"};
+            },
+        });
+
+        const result = await requestAgentFile("agent-1.local", "../secret.log");
+        expect(result).toEqual({ok: false, path: "../secret.log", error: "Chemin invalide"});
+        expect(readPath).toBeUndefined();
         socket.close();
     });
 

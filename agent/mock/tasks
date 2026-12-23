@@ -1,1 +1,1 @@
-* * * * * /scripts/job.sh
+* * * * * /scripts/job.sh >> /scripts/job.log
